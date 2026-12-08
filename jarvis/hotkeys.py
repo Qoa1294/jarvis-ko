@@ -1,7 +1,7 @@
 """전역 단축키.
 
 - Ctrl+Alt (둘만 눌렀다 떼기): 자비스 보이기/숨기기
-- Alt+E: 채팅창 열기
+- Ctrl+E: 채팅창 열기
 - 2 (누르고 있기): 음성 입력. 자비스가 나와 있고 채팅 입력 중이 아닐 때만 가로챈다
 """
 import threading
@@ -49,7 +49,7 @@ def start(overlay):
             overlay.toggle()
 
     def on_e(e):
-        if e.event_type == "down" and keyboard.is_pressed("alt"):
+        if e.event_type == "down" and keyboard.is_pressed("ctrl"):
             overlay.open_chat()
             return False  # e가 원래 앱에 입력되지 않게
         return True

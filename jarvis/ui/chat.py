@@ -57,7 +57,7 @@ class ChatWindow(QWidget):
         area = QApplication.screenAt(pos).availableGeometry()
         self.adjustSize()
         x = min(pos.x() + OFFSET, area.right() - self.width())
-        y = min(pos.y() + OFFSET, area.bottom() - self.height())
+        y = max(pos.y() - self.height() - OFFSET, area.top())  # 커서 오른쪽 위
         self.move(x, y)
         self.show()
         self.raise_()

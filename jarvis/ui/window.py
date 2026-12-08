@@ -2,7 +2,7 @@
 
 assistant와 단축키는 다른 스레드에서 부르므로, 공개 메서드는 시그널로 GUI 스레드에 넘긴다.
 """
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMenu, QPushButton, QVBoxLayout, QWidget
 
 from .chat import ChatWindow
@@ -108,7 +108,15 @@ class Overlay(QWidget):
             self.chat.hide()
             self.hide()
         else:
+            self.setWindowOpacity(0)
             self.show()
+            self.orb.set_state("thinking")  # 나타날 때 구체가 잠깐 빠르게 돈다
+            QTimer.singleShot(700, lambda: self.orb.set_state("idle"))
+            self._fade = QPropertyAnimation(self, b"windowOpacity", self, duration=600)
+            self._fade.setStartValue(0.0)
+            self._fade.setEndValue(1.0)
+            self._fade.setEasingCurve(QEasingCurve.OutCubic)
+            self._fade.start()
 
     def _open_chat(self):
         self.show()
