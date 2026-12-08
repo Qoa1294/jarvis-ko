@@ -1,0 +1,125 @@
+"""화면 구석에 떠 있는 투명 창: 구체 + 자막 + 예/아니오 버튼.
+
+assistant가 다른 스레드에서 부르는 state/text/ask/close_ask는 시그널로 GUI 스레드에 넘긴다.
+"""
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMenu, QPushButton, QVBoxLayout, QWidget
+
+from .orb import Orb
+
+LABEL_STYLE = (
+    "background: rgba(20, 24, 36, 215); color: white; border-radius: 12px;"
+    "padding: 8px 12px; font-size: 14px;"
+)
+BUTTON_STYLE = (
+    "QPushButton { background: rgba(20, 24, 36, 215); color: white; border-radius: 10px;"
+    "padding: 6px 18px; font-size: 14px; }"
+    "QPushButton:hover { background: #3b82f6; }"
+)
+MARGIN = 20
+MAX_LABEL_WIDTH = 320
+
+
+class Overlay(QWidget):
+    state_changed = Signal(str)
+    text_changed = Signal(str)
+    ask_shown = Signal(str)
+    ask_hidden = Signal()
+
+    def __init__(self):
+        super().__init__()
+        # 포커스를 가져가지 않아야 클릭·입력 도구가 원래 창에 동작한다
+        self.setWindowFlags(
+            Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool | Qt.WindowDoesNotAcceptFocus
+        )
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+
+        self.orb = Orb()
+        self.label = QLabel(wordWrap=True)
+        self.label.setStyleSheet(LABEL_STYLE)
+        self.label.hide()
+        self.buttons = QWidget()
+        row = QHBoxLayout(self.buttons)
+        row.setContentsMargins(0, 0, 0, 0)
+        for text, value in (("예", True), ("아니오", False)):
+            b = QPushButton(text)
+            b.setStyleSheet(BUTTON_STYLE)
+            b.clicked.connect(lambda _=False, v=value: self._answer(v))
+            row.addWidget(b)
+        self.buttons.hide()
+
+        col = QVBoxLayout(self)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.addWidget(self.label, alignment=Qt.AlignRight)
+        col.addWidget(self.buttons, alignment=Qt.AlignRight)
+        col.addWidget(self.orb, alignment=Qt.AlignRight)
+
+        self._hide_timer = QTimer(self, singleShot=True)
+        self._hide_timer.timeout.connect(self._hide_label)
+        self._callback = None
+        self.state_changed.connect(self.orb.set_state)
+        self.text_changed.connect(self._show_text)
+        self.ask_shown.connect(self._show_ask)
+        self.ask_hidden.connect(self._hide_ask)
+        self._dock()
+
+    # --- 다른 스레드에서 부르는 인터페이스 ---
+    def state(self, s):
+        self.state_changed.emit(s)
+
+    def text(self, s):
+        self.text_changed.emit(s)
+
+    def ask(self, question, callback):
+        self._callback = callback
+        self.ask_shown.emit(question)
+
+    def close_ask(self):
+        self.ask_hidden.emit()
+
+    # --- GUI 스레드 ---
+    def _dock(self):
+        """오른쪽 아래 구석에 붙인다. 내용 크기가 바뀔 때마다 다시 호출."""
+        self.adjustSize()
+        area = QApplication.primaryScreen().availableGeometry()
+        self.move(area.right() - self.width() - MARGIN, area.bottom() - self.height() - MARGIN)
+
+    def _set_label(self, text):
+        # 줄바꿈되는 라벨은 너비를 정해 줘야 높이가 맞게 계산된다
+        self.label.setText(text)
+        width = min(MAX_LABEL_WIDTH, self.label.fontMetrics().horizontalAdvance(text) + 40)
+        self.label.setFixedWidth(width)
+        self.label.setFixedHeight(self.label.heightForWidth(width))
+        self.label.show()
+
+    def _show_text(self, text):
+        self._set_label(text)
+        self._dock()
+        if not self.buttons.isVisible():  # 확인 중에는 자막을 유지
+            self._hide_timer.start(min(3000 + 80 * len(text), 12000))
+
+    def _hide_label(self):
+        if not self.buttons.isVisible():
+            self.label.hide()
+            self._dock()
+
+    def _show_ask(self, question):
+        self._hide_timer.stop()
+        self._set_label(question)
+        self.buttons.show()
+        self._dock()
+
+    def _hide_ask(self):
+        self.buttons.hide()
+        self.label.hide()
+        self._dock()
+
+    def _answer(self, value):
+        if self._callback:
+            self._callback(value)
+
+    def contextMenuEvent(self, event):
+        menu = QMenu(self)
+        menu.addAction("종료", QApplication.quit)
+        menu.exec(event.globalPos())

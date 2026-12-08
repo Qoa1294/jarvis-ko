@@ -9,5 +9,6 @@ pygame
 pyautogui
 pyperclip
 pillow
+PySide6
 python-dotenv
 pytest

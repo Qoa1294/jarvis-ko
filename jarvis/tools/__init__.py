@@ -21,14 +21,19 @@ SCHEMAS = [
 ]
 
 
+on_run = None  # 도구를 실행하기 직전에 부르는 콜백(UI 상태 표시용)
+
+
 def run(name, args, confirm):
     """도구를 실행해 결과(문자열 또는 content 블록 목록)를 돌려준다. 예외는 문자열로 바꾼다."""
     mod = TOOLS.get(name)
     if mod is None:
         return f"알 수 없는 도구: {name}"
     try:
-        if mod.DANGEROUS and not confirm(f"{name} {args} 실행할까요?"):
+        if mod.DANGEROUS and not confirm(f"{mod.DESCRIPTION}. {', '.join(map(str, args.values()))}. 진행할까요?"):
             return "사용자가 취소함"
+        if on_run:
+            on_run(name)
         return mod.run(**args)
     except Exception as e:
         return f"실패: {e}"
