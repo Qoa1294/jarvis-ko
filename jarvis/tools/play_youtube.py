@@ -1,6 +1,6 @@
 import re
 import urllib.request
-import webbrowser
+from . import _common
 from urllib.parse import quote_plus
 
 DESCRIPTION = "유튜브에서 검색해 첫 번째 영상을 바로 재생한다. 노래나 영상을 틀어 달라고 했을 때만 쓴다 ('유튜브 열어/연결해'는 open_url로 youtube.com만 연다)"
@@ -23,7 +23,7 @@ def run(query):
     except OSError:
         vid = None
     if not vid:
-        webbrowser.open(search)
+        _common.open_web(search)
         return f"'{query}' 검색 결과를 열었음 (바로 재생은 못 함)"
-    webbrowser.open(f"https://www.youtube.com/watch?v={vid}")
+    _common.open_web(f"https://www.youtube.com/watch?v={vid}")
     return f"'{query}' 재생함"
