@@ -30,7 +30,7 @@ def run(name, args, confirm):
     if mod is None:
         return f"알 수 없는 도구: {name}"
     try:
-        if mod.DANGEROUS and not confirm(f"{mod.DESCRIPTION}. {', '.join(map(str, args.values()))}. 진행할까요?"):
+        if mod.DANGEROUS and not confirm(f"{mod.DESCRIPTION}. {', '.join(str(v)[:60] for v in args.values())}. 진행할까요?"):
             return "사용자가 취소함"
         if on_run:
             on_run(name)

@@ -66,3 +66,16 @@ def test_confirm_buttons_only():
         def close_ask(self): pass
 
     assert assistant.confirm(UI(), "지울까요?", False, []) is False
+
+
+def test_file_tools(tmp_path, monkeypatch):
+    from jarvis.tools import _files
+    monkeypatch.setattr(_files, "HOME", tmp_path.resolve())
+    yes = lambda q: True
+    assert tools.run("write_file", {"path": "Docs/a.txt", "content": "안녕"}, lambda q: False) == "사용자가 취소함"
+    assert "만들었음" in tools.run("write_file", {"path": "Docs/a.txt", "content": "안녕"}, yes)
+    assert tools.run("read_file", {"path": "Docs/a.txt"}, yes) == "안녕"
+    assert "a.txt" in tools.run("find_files", {"query": "A.TX"}, yes)
+    assert "덮어쓰지" in tools.run("write_file", {"path": "Docs/a.txt", "content": "x"}, yes)
+    for bad in ("../x.txt", "/etc/passwd", ".env", ".ssh/id_rsa", "AppData/x"):
+        assert tools.run("read_file", {"path": bad}, yes).startswith("실패"), bad
