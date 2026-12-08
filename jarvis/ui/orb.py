@@ -15,7 +15,12 @@ COLORS = {
     "speaking": "#22d3ee",   # 표면이 물결친다
     "acting": "#f59e0b",     # 화면 조작 중
 }
-FX_TIME = 0.9  # 나타남/사라짐 연출 시간(초)
+
+def _rand(a, b):
+    return abs(math.sin(a * 12.9898 + b * 78.233)) % 1
+
+
+FX_TIME = 1.1  # 나타남/사라짐 연출 시간(초)
 SPEED = {"idle": 0.35, "listening": 0.6, "thinking": 1.8, "speaking": 0.8, "acting": 1.2}
 SIZE = 200
 RADIUS = 58
@@ -104,7 +109,7 @@ class Orb(QWidget):
         if fx is not None:
             kind = self._fx[0]
             q = fx if kind == "out" else 1 - fx  # in은 흩어진 상태에서 모인다
-            scatter, fade = q * q * 1.2, 1 - q * 0.9
+            scatter, fade = q * q * 1.2, 1 - q * (0.5 if kind == "out" else 0.9)
             self._angle += (1 - fx) * 14 * dt if kind == "in" else fx * 14 * dt  # 빠르게 돌며 등장/퇴장
             ring = fx
         pts = self._project(now, scatter)
@@ -129,8 +134,15 @@ class Orb(QWidget):
         for a, b in EDGES:
             (x1, y1, z1), (x2, y2, z2) = pts[a], pts[b]
             depth = min(max((z1 + z2) / 4 + 0.5, 0), 1)  # 뒤쪽 선은 흐리게
-            p.setPen(QPen(QColor(*rgb, int((25 + 95 * depth) * fade)), 1))
-            p.drawLine(QPointF(x1, y1), QPointF(x2, y2))
+            keep = 1.0  # 사라질 때 선마다 제각각 끊어져 가운데로 오그라들며 흩어진다
+            if fx is not None and self._fx[0] == "out":
+                keep = min(max(1 - (fx - 0.5 * _rand(a, b)) * 3, 0), 1)
+            if keep <= 0:
+                continue
+            mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+            p.setPen(QPen(QColor(*rgb, int((25 + 95 * depth) * fade * keep)), 1))
+            p.drawLine(QPointF(mx + (x1 - mx) * keep, my + (y1 - my) * keep),
+                       QPointF(mx + (x2 - mx) * keep, my + (y2 - my) * keep))
 
         p.setPen(Qt.NoPen)
         for i, (x, y, z) in enumerate(pts):

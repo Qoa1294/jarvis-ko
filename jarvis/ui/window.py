@@ -104,11 +104,11 @@ class Overlay(QWidget):
         self.is_shown = False
         super().hideEvent(event)
 
-    def _fade(self, start, end, ms, done=None):
+    def _fade(self, start, end, ms, done=None, curve=QEasingCurve.OutCubic):
         self._anim = QPropertyAnimation(self, b"windowOpacity", self, duration=ms)
         self._anim.setStartValue(start)
         self._anim.setEndValue(end)
-        self._anim.setEasingCurve(QEasingCurve.OutCubic)
+        self._anim.setEasingCurve(curve)
         if done:
             self._anim.finished.connect(done)
         self._anim.start()
@@ -128,7 +128,7 @@ class Overlay(QWidget):
         self._leaving = True
         self.chat.hide()
         self.orb.burst("out")
-        self._fade(1.0, 0.0, 800, done)
+        self._fade(1.0, 0.0, 1100, done, QEasingCurve.InCubic)  # 끝에 가서야 사라져 선이 흩어지는 게 보인다
 
     def _toggle(self):
         if self._leaving:

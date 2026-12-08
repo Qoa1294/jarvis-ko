@@ -11,13 +11,14 @@ from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsDropShadowEffect, 
                                QLineEdit, QVBoxLayout, QWidget)
 
 STYLE = """
-#bar { background: rgba(8, 14, 30, 240); border: 2px solid #22d3ee; border-radius: 6px; }
-QLabel { color: #22d3ee; font-size: 11px; }
-QLineEdit { background: transparent; color: #7dd3fc; border: none; font-size: 13px;
-            font-family: Consolas, 'Malgun Gothic', monospace; selection-background-color: #0e7490; }
+#bar { background: rgba(10, 18, 42, 240); border: 2px solid #3b82f6; border-radius: 6px; }
+QLabel { color: #3b82f6; font-size: 11px; }
+QLineEdit { background: transparent; color: #bfdbfe; border: none; font-size: 13px;
+            font-family: Consolas, 'Malgun Gothic', monospace; selection-background-color: #1d4ed8; }
 """
 WIDTH = 300
-OFFSET = 16  # 커서와 겹치지 않게 살짝 띄움
+MARGIN = 10  # 창 가장자리의 투명 여백(빛 번짐용). 막대 모서리를 커서에 맞추려고 뺀다
+OFFSET = 2  # 커서에 거의 붙인다
 
 
 class ChatWindow(QWidget):
@@ -32,7 +33,7 @@ class ChatWindow(QWidget):
 
         bar = QFrame(objectName="bar")
         bar.setStyleSheet(STYLE)
-        glow = QGraphicsDropShadowEffect(blurRadius=12, xOffset=0, yOffset=0, color=QColor("#22d3ee"))
+        glow = QGraphicsDropShadowEffect(blurRadius=12, xOffset=0, yOffset=0, color=QColor("#3b82f6"))
         bar.setGraphicsEffect(glow)
         self.input = QLineEdit()  # 안내 문구 없음: 깜빡이는 커서만
         self.input.returnPressed.connect(self._send)
@@ -41,7 +42,7 @@ class ChatWindow(QWidget):
         row.addWidget(QLabel("◉"))
         row.addWidget(self.input)
         col = QVBoxLayout(self)
-        col.setContentsMargins(10, 10, 10, 10)  # 빛 번짐이 잘리지 않게 여백
+        col.setContentsMargins(MARGIN, MARGIN, MARGIN, MARGIN)  # 빛 번짐이 잘리지 않게 여백
         col.addWidget(bar)
 
     def _send(self):
@@ -56,8 +57,8 @@ class ChatWindow(QWidget):
         pos = QCursor.pos()
         area = QApplication.screenAt(pos).availableGeometry()
         self.adjustSize()
-        x = min(pos.x() + OFFSET, area.right() - self.width())
-        y = max(pos.y() - self.height() - OFFSET, area.top())  # 커서 오른쪽 위
+        x = min(pos.x() - MARGIN + OFFSET, area.right() - self.width())
+        y = max(pos.y() - self.height() + MARGIN - OFFSET, area.top())  # 커서 오른쪽 위
         self.move(x, y)
         self.show()
         self.raise_()
