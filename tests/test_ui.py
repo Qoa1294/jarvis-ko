@@ -144,3 +144,14 @@ def test_ink_closes_and_locks_when_loop_meets_start(overlay, monkeypatch):
     assert ink.points[-1] == ink.points[0]  # 닫혔고, 그 뒤 (600, 600)은 안 그려졌다
     ink.grab()
     overlay.state("idle")
+
+
+def test_click_elsewhere_clears_ink(overlay, monkeypatch):
+    from PySide6.QtCore import QPointF
+    overlay.state("listening")
+    QTest.qWait(20)
+    overlay.state("thinking")  # 선 그리기 끝
+    overlay.ink.points = [QPointF(10 * i, 10 * i) for i in range(10)]
+    monkeypatch.setattr(overlay.ink, "_clicked", lambda: True)
+    QTest.qWait(800)
+    assert not overlay.ink.isVisible()

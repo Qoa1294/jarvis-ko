@@ -88,3 +88,19 @@ def test_window_tools_registered_and_join_text():
     assert read_window.join_text(["x" * 50], limit=10).startswith("x" * 10 + "\n…")
     if __import__("sys").platform != "win32":
         assert tools.run("list_windows", {}, lambda q: True).startswith("실패")
+
+
+def test_watch_video_runs_script_and_guards_paths(monkeypatch, tmp_path):
+    import subprocess
+    from jarvis.tools import _files, watch_video
+    seen = []
+
+    def fake(cmd, **kw):
+        seen.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout="요약: 고양이 영상", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake)
+    assert "고양이" in tools.run("watch_video", {"source": "https://youtu.be/abcdefghijk", "question": "뭐가 나와?"}, lambda q: True)
+    assert seen[0][-4:] == ["--engine", "gemini", "--question", "뭐가 나와?"]
+    assert tools.run("watch_video", {"source": "/etc/passwd"}, lambda q: True).startswith("실패")  # 홈 밖 파일은 올리지 않는다
+    assert watch_video.SCRIPT.exists()

@@ -2,11 +2,15 @@
 
 클릭은 그대로 통과한다(마우스는 누르지 않고 움직이기만 한다).
 """
+import sys
 import time
 
 from PySide6.QtCore import QPointF, Qt, QTimer
 from PySide6.QtGui import QColor, QCursor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QApplication, QWidget
+
+if sys.platform == "win32":
+    import ctypes
 
 MIN_SIZE = 40  # 이보다 작게 움직였으면 그림이 아니라 그냥 손이 떨린 것
 PAD = 12  # 동그라미 바깥도 조금 같이 본다
@@ -68,7 +72,17 @@ class Ink(QWidget):
         big = max(xs) - min(xs) >= MIN_SIZE and max(ys) - min(ys) >= MIN_SIZE
         return big and (pts[-1] - pts[0]).manhattanLength() < CLOSE_DIST
 
+    @staticmethod
+    def _clicked():
+        """마우스 버튼이 눌려 있나 (이 창은 클릭이 통과하므로 직접 본다)."""
+        if sys.platform != "win32":
+            return bool(QApplication.mouseButtons())
+        get = ctypes.windll.user32.GetAsyncKeyState
+        return any(get(vk) & 0x8000 for vk in (0x01, 0x02, 0x04))
+
     def _step(self):
+        if not self._drawing and self._fade_from is None and self.points and self._clicked():
+            self.clear()  # 다른 곳을 누르면 선을 지운다 (채팅창처럼)
         if self._drawing:
             p = QPointF(self.mapFromGlobal(QCursor.pos()))
             if not self.points or (p - self.points[-1]).manhattanLength() > 2:
