@@ -1,4 +1,5 @@
 from . import memory
+from .tools import _skills
 
 SYSTEM = (
     "당신은 Windows PC를 음성으로 제어하는 한국어 비서 '자비스'입니다. "
@@ -11,4 +12,4 @@ MAX_STEPS = 6
 
 
 def system():
-    return SYSTEM + memory.load_context()
+    return SYSTEM + memory.load_context() + _skills.index()

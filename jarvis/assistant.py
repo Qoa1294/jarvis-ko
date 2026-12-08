@@ -7,7 +7,7 @@ import queue
 import threading
 import time
 
-from . import tools
+from . import mcp_tools, tools
 from .audio import record_while_pressed
 from .config import PROVIDER
 from .hotkeys import talk
@@ -54,6 +54,7 @@ def confirm(ui, question, by_voice, pending):
 def run(ui):
     ui.state("thinking")
     ui.text("불러오는 중…")
+    mcp_tools.load(tools)  # 두뇌가 도구 목록을 읽기 전에 MCP 도구를 등록한다
     if PROVIDER == "gemini":
         from .brain_gemini import GeminiBrain as Brain
     else:
