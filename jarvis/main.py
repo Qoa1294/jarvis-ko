@@ -26,7 +26,11 @@ def main():
         if not text:
             continue
         print(f"나: {text}")
-        say(brain.ask(text))
+        try:
+            say(brain.ask(text))
+        except Exception as e:  # API 오류로 프로그램이 죽지 않게
+            print(f"오류: {e}")
+            say("죄송해요, 오류가 났어요.")
 
 
 if __name__ == "__main__":

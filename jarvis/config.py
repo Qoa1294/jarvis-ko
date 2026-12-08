@@ -7,7 +7,7 @@ load_dotenv()
 
 HOTKEY = os.getenv("JARVIS_HOTKEY", "f9")  # 누르고 있는 동안 녹음
 MODEL = os.getenv("JARVIS_MODEL", "claude-sonnet-5-5")
-GEMINI_MODEL = os.getenv("JARVIS_GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("JARVIS_GEMINI_MODEL", "gemini-3.5-flash-lite")
 # 구글 키만 있으면 gemini, 아니면 claude. JARVIS_PROVIDER로 직접 지정 가능
 PROVIDER = os.getenv(
     "JARVIS_PROVIDER",
