@@ -3,7 +3,7 @@ import math
 import time
 
 from PySide6.QtCore import QPointF, Qt, QTimer
-from PySide6.QtGui import QColor, QPainter, QPen, QRadialGradient
+from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen, QRadialGradient
 from PySide6.QtWidgets import QWidget
 
 from .. import meter
@@ -29,6 +29,7 @@ def pick(rgb, bg):
     return rgb if dist(rgb) >= MIN_CONTRAST else max(FALLBACKS, key=dist)
 
 
+SHUTTER_TIME = 0.5  # 나타남/사라짐 연출 시간(초)
 SPEED = {"idle": 0.35, "listening": 0.6, "thinking": 1.8, "speaking": 0.8, "acting": 1.2}
 SIZE = 200
 RADIUS = 58
@@ -58,7 +59,7 @@ class Orb(QWidget):
         self.setFixedSize(SIZE, SIZE)
         self.state = "idle"
         self._angle = 0.0
-        self.leaving = False  # 사라지는 중이면 구가 오므라든다
+        self._shutter = None  # (종류, 시작시각, 끝났을 때 부를 함수)
         self._scale = 1.0
         self.bg = None  # 구 주변 화면의 평균색(r, g, b). 창이 넣어 준다
         self._rgb = None  # 지금 보이는 색. 목표색으로 서서히 바뀐다
@@ -69,6 +70,29 @@ class Orb(QWidget):
 
     def set_state(self, state):
         self.state = state
+
+    def play(self, kind, done=None):
+        """셔터 연출: "out"은 위아래로 납작해져 하얀 선이 되었다가 점으로 사라지고, "in"은 그 반대."""
+        self._shutter = (kind, time.monotonic(), done)
+
+    def _shutter_shape(self, now):
+        """(가로배율, 세로배율, 선밝기). 연출이 없으면 (1, 1, 0)."""
+        if not self._shutter:
+            return 1.0, 1.0, 0.0
+        kind, t0, done = self._shutter
+        t = (now - t0) / SHUTTER_TIME
+        if t >= 1:
+            self._shutter = None
+            if done:
+                QTimer.singleShot(0, done)
+            return (0.0, 0.0, 0.0) if kind == "out" else (1.0, 1.0, 0.0)
+        if kind == "in":
+            t = 1 - t
+        if t < 0.55:  # 납작해진다
+            u = t / 0.55
+            return 1 + 0.12 * u, max((1 - u) ** 3, 0.0), u
+        u = (t - 0.55) / 0.45  # 선이 양쪽에서 점으로 모였다 꺼진다
+        return (1 - u) ** 2, 0.0, 1 - u * u
 
     def _project(self, now):
         """각 점을 회전·변형해 화면 좌표와 깊이(z)로 바꾼다."""
@@ -92,7 +116,7 @@ class Orb(QWidget):
         self._last = now
         listening = self.state == "listening"
         self._angle += (SPEED[self.state] + (meter.level * 8 if listening else 0)) * dt
-        target = 0.3 if self.leaving else 1 + (min(meter.level * 4, 0.35) if listening else 0)
+        target = 1 + (min(meter.level * 4, 0.35) if listening else 0)
         self._scale += (target - self._scale) * min(dt * 10, 1)
 
         color = QColor(COLORS[self.state])
@@ -107,6 +131,10 @@ class Orb(QWidget):
         p.setPen(Qt.NoPen)
 
         center = QPointF(SIZE / 2, SIZE / 2)
+        sx, sy, line = self._shutter_shape(now)
+        p.translate(center)
+        p.scale(max(sx, 0.001), max(sy, 0.001))
+        p.translate(-center)
         glow = QRadialGradient(center, RADIUS * self._scale * 1.6)
         glow.setColorAt(0, QColor(*rgb, 70))
         glow.setColorAt(1, QColor(*rgb, 0))
@@ -126,3 +154,13 @@ class Orb(QWidget):
                 size *= 1 + 0.5 * math.sin(now * 5 + i)
             p.setBrush(QColor(*rgb, int(90 + 165 * depth)))
             p.drawEllipse(QPointF(x, y), size, size)
+
+        if line > 0 and sx > 0.001:  # 납작해진 구 자리에 번쩍이는 하얀 선
+            p.resetTransform()
+            half = RADIUS * 1.1 * sx
+            beam = QLinearGradient(SIZE / 2 - half, 0, SIZE / 2 + half, 0)
+            beam.setColorAt(0, QColor(255, 255, 255, 0))
+            beam.setColorAt(0.5, QColor(255, 255, 255, int(255 * line)))
+            beam.setColorAt(1, QColor(255, 255, 255, 0))
+            p.setPen(QPen(QBrush(beam), 2.5))
+            p.drawLine(QPointF(SIZE / 2 - half, SIZE / 2), QPointF(SIZE / 2 + half, SIZE / 2))

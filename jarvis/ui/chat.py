@@ -4,8 +4,9 @@
 """
 import ctypes
 import sys
+import time
 
-from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QCursor
 from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsDropShadowEffect, QHBoxLayout,
                                QLineEdit, QVBoxLayout, QWidget)
@@ -43,6 +44,19 @@ class ChatWindow(QWidget):
         col.setContentsMargins(MARGIN, MARGIN, MARGIN, MARGIN)  # 빛 번짐이 잘리지 않게 여백
         col.addWidget(bar)
 
+        # 다른 곳을 누르면 바로 닫는다. 창 활성 변화 이벤트를 놓치는 경우를 대비해 주기적으로도 확인
+        self._watch = QTimer(self, interval=100)
+        self._watch.timeout.connect(self._close_if_unfocused)
+        self._shown_at = 0.0
+
+    def _close_if_unfocused(self):
+        if self.isVisible() and not self.isActiveWindow() and time.monotonic() - self._shown_at > 0.5:
+            self.hide()
+
+    def hideEvent(self, event):
+        self._watch.stop()
+        super().hideEvent(event)
+
     def _send(self):
         text = self.input.text().strip()
         if not text:
@@ -58,6 +72,8 @@ class ChatWindow(QWidget):
         x = min(pos.x() - MARGIN + OFFSET, area.right() - self.width())
         y = max(pos.y() - self.height() + MARGIN - OFFSET, area.top())  # 커서 오른쪽 위
         self.move(x, y)
+        self._shown_at = time.monotonic()
+        self._watch.start()
         self.show()
         self.raise_()
         self.activateWindow()
