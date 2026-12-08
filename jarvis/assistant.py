@@ -14,8 +14,6 @@ from .hotkeys import talk
 from .stt import load, transcribe
 from .tts import say
 
-YES = ("응", "네", "예", "그래", "좋아", "해줘", "해 줘", "맞아", "어")
-
 
 def _say(ui, text):
     ui.state("speaking")
@@ -30,8 +28,8 @@ def _listen(ui, inbox):
         inbox.put(("voice", audio))
 
 
-def confirm(ui, question, inbox, by_voice):
-    """위험한 명령 확인. 버튼, 음성, 채팅 중 먼저 온 답을 쓴다. 60초 안에 답이 없으면 취소."""
+def confirm(ui, question, by_voice):
+    """위험한 명령 확인. 허락/거절 버튼만 받는다(말로 한 대답은 오해할 수 있어 쓰지 않음). 60초 안에 안 누르면 취소."""
     result = {}
     done = threading.Event()
 
@@ -44,15 +42,7 @@ def confirm(ui, question, inbox, by_voice):
         ui.state("speaking")
         say(question)
     ui.state("idle")
-    deadline = time.monotonic() + 60
-    while not done.is_set() and time.monotonic() < deadline:
-        try:
-            kind, payload = inbox.get(timeout=0.1)
-        except queue.Empty:
-            continue
-        heard = transcribe(payload) if kind == "voice" else payload
-        print(f"(확인 답변: {heard})")
-        answer(any(w in heard for w in YES))
+    done.wait(60)
     ui.close_ask()
     return result.get("v", False)
 
@@ -67,7 +57,7 @@ def run(ui):
     print(f"두뇌: {PROVIDER}")
     inbox = queue.Queue()
     mode = {"voice": True}
-    brain = Brain(lambda q: confirm(ui, q, inbox, mode["voice"]))
+    brain = Brain(lambda q: confirm(ui, q, mode["voice"]))
     load()
     tools.on_run = lambda name: ui.state("acting")
     ui.on_chat = lambda text: inbox.put(("text", text))

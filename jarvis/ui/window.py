@@ -1,4 +1,4 @@
-"""화면 오른쪽 위에 떠 있는 투명 창: 구체 + 자막 + 예/아니오 버튼 (채팅 입력창은 마우스 옆).
+"""화면 오른쪽 위에 떠 있는 투명 창: 구체 + 자막 + 허락/거절 버튼 (채팅 입력창은 마우스 옆).
 
 assistant와 단축키는 다른 스레드에서 부르므로, 공개 메서드는 시그널로 GUI 스레드에 넘긴다.
 """
@@ -49,7 +49,7 @@ class Overlay(QWidget):
         self.buttons = QWidget()
         row = QHBoxLayout(self.buttons)
         row.setContentsMargins(0, 0, 0, 0)
-        for text, value in (("예", True), ("아니오", False)):
+        for text, value in (("허락", True), ("거절", False)):
             b = QPushButton(text)
             b.setStyleSheet(BUTTON_STYLE)
             b.clicked.connect(lambda _=False, v=value: self._answer(v))

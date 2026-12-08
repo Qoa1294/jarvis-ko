@@ -49,3 +49,20 @@ def test_youtube_first_video_id():
     from jarvis.tools.play_youtube import first_video_id
     assert first_video_id('..."videoId":"dQw4w9WgXcQ","x"..."videoId":"aaaaaaaaaaa"') == "dQw4w9WgXcQ"
     assert not first_video_id("<html></html>")
+
+
+def test_confirm_buttons_only():
+    import threading
+    pytest.importorskip("sounddevice")  # 마이크 라이브러리가 없는 환경에서는 건너뜀
+    from jarvis import assistant
+
+    class UI:
+        def ask(self, q, cb):
+            self.cb = cb
+            threading.Timer(0.05, lambda: cb(False)).start()  # 거절 버튼
+
+        def state(self, s): pass
+
+        def close_ask(self): pass
+
+    assert assistant.confirm(UI(), "지울까요?", by_voice=False) is False

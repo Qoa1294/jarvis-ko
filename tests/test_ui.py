@@ -29,7 +29,7 @@ def test_states_and_buttons(overlay):
     overlay.ask("진행할까요?", got.append)
     QApplication.processEvents()
     assert overlay.buttons.isVisible()
-    overlay.buttons.findChildren(QPushButton)[1].click()  # 아니오
+    overlay.buttons.findChildren(QPushButton)[1].click()  # 거절
     assert got == [False]
 
 
