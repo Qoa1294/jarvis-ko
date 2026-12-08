@@ -1,4 +1,5 @@
 anthropic
+google-genai
 faster-whisper
 sounddevice
 numpy

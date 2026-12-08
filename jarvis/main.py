@@ -1,6 +1,5 @@
 from .audio import record_while_pressed
-from .brain import Brain
-from .config import HOTKEY
+from .config import HOTKEY, PROVIDER
 from .stt import transcribe
 from .tts import say
 
@@ -15,6 +14,11 @@ def confirm(question):
 
 
 def main():
+    if PROVIDER == "gemini":
+        from .brain_gemini import GeminiBrain as Brain
+    else:
+        from .brain import Brain
+    print(f"두뇌: {PROVIDER}")
     brain = Brain(confirm)
     say(f"준비됐어요. {HOTKEY.upper()} 키를 누른 채로 말씀하세요.")
     while True:
