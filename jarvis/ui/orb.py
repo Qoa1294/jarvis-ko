@@ -63,14 +63,14 @@ class Orb(QWidget):
     def set_state(self, state):
         self.state = state
 
-    def burst(self, kind):
-        """나타남("in") / 사라짐("out") 연출 시작: 점이 모이거나 흩어지고 고리가 퍼진다."""
-        self._fx = (kind, time.monotonic())
+    def burst(self):
+        """나타남 연출 시작: 점이 모이고 빛줄기가 훑는다. (사라짐은 창 페이드만)"""
+        self._fx = time.monotonic()
 
     def _fx_progress(self, now):
         if not self._fx:
             return None
-        p = (now - self._fx[1]) / FX_TIME
+        p = (now - self._fx) / FX_TIME
         if p >= 1:
             self._fx = None
             return None
@@ -107,10 +107,9 @@ class Orb(QWidget):
         fx = self._fx_progress(now)
         scatter, fade = 0.0, 1.0
         if fx is not None:
-            kind = self._fx[0]
-            q = fx if kind == "out" else 1 - fx  # in은 흩어진 상태에서 모인다
-            scatter, fade = q * q * 1.2, 1 - q * (0.5 if kind == "out" else 0.9)
-            self._angle += (1 - fx) * 14 * dt if kind == "in" else fx * 14 * dt  # 빠르게 돌며 등장/퇴장
+            q = 1 - fx  # 흩어진 상태에서 모인다
+            scatter, fade = q * q * 1.2, 1 - q * 0.9
+            self._angle += q * 14 * dt  # 빠르게 돌다 느려진다
         pts = self._project(now, scatter)
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
@@ -123,9 +122,9 @@ class Orb(QWidget):
         p.setBrush(glow)
         p.drawEllipse(center, RADIUS * self._scale * 1.6, RADIUS * self._scale * 1.6)
         sweep_y = None
-        if fx is not None:  # 빛줄기가 위→아래(등장) / 아래→위(퇴장)로 훑고 지나간다
+        if fx is not None:  # 빛줄기가 위에서 아래로 훑고 지나간다
             r = RADIUS * 1.15
-            sweep_y = SIZE / 2 + (-r + 2 * r * fx if self._fx[0] == "in" else r - 2 * r * fx)
+            sweep_y = SIZE / 2 - r + 2 * r * fx
             half = math.sqrt(max(r * r - (sweep_y - SIZE / 2) ** 2, 0))
             beam = QLinearGradient(SIZE / 2 - half, 0, SIZE / 2 + half, 0)
             beam.setColorAt(0, QColor(191, 219, 254, 0))
@@ -138,10 +137,9 @@ class Orb(QWidget):
         for a, b in EDGES:
             (x1, y1, z1), (x2, y2, z2) = pts[a], pts[b]
             depth = min(max((z1 + z2) / 4 + 0.5, 0), 1)  # 뒤쪽 선은 흐리게
-            keep = 1.0  # 사라질 때 선마다 제각각 끊어져 가운데로 오그라들며 흩어진다
+            keep = 1.0  # 등장 중에는 선이 제각각 뒤늦게 이어진다
             if fx is not None:
-                t = fx - 0.5 * _rand(a, b)
-                keep = min(max(1 - t * 3, 0), 1) if self._fx[0] == "out" else min(max(t * 3 - 0.3, 0), 1)
+                keep = min(max((fx - 0.5 * _rand(a, b)) * 3 - 0.3, 0), 1)
             if keep <= 0:
                 continue
             mx, my = (x1 + x2) / 2, (y1 + y2) / 2

@@ -43,7 +43,7 @@ def test_toggle_and_chat(overlay):
     sent = []
     overlay.on_chat = sent.append
     overlay.toggle()
-    QTest.qWait(1300)  # 사라지는 연출이 끝나야 숨는다
+    QTest.qWait(700)  # 사라지는 연출이 끝나야 숨는다
     assert not overlay.is_shown
     overlay.open_chat()  # 숨긴 상태에서도 채팅을 열면 다시 나온다
     QTest.qWait(900)
