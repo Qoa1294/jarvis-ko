@@ -72,7 +72,11 @@ def run(ui):
     tools.on_run = lambda name: ui.state("acting")
     ui.on_chat = lambda text: inbox.put(("text", text))
     threading.Thread(target=_listen, args=(ui, inbox), daemon=True).start()
-    _say(ui, "연결되었습니다. 안녕하세요.")
+    if ui.is_shown:
+        _say(ui, "연결되었습니다. 안녕하세요.")
+    else:  # 숨긴 채 시작(컴퓨터 켤 때)이면 조용히 기다린다
+        print("준비됨 (숨김). Ctrl+Alt로 꺼내세요.")
+        ui.state("idle")
     while True:
         kind, payload = inbox.get()
         ui.state("thinking")
