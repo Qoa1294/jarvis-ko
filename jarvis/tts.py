@@ -15,7 +15,7 @@ from .config import VOICE, VOICE_RATE
 def _synth(text):
     fd, path = tempfile.mkstemp(suffix=".mp3")
     os.close(fd)
-    asyncio.run(edge_tts.Communicate(text, VOICE, rate=VOICE_RATE).save(path))
+    asyncio.run(edge_tts.Communicate(text, VOICE, rate=VOICE_RATE, pitch="-4Hz").save(path))
     return path
 
 
