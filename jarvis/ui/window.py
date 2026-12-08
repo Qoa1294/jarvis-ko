@@ -114,10 +114,9 @@ class Overlay(QWidget):
         self._anim.start()
 
     def _appear(self):
-        self.setWindowOpacity(0)
+        self.orb.leaving = False
+        self.setWindowOpacity(1)
         self.show()
-        self.orb.burst()
-        self._fade(0.0, 1.0, 700)
 
     def _disappear(self):
         def done():
@@ -127,7 +126,8 @@ class Overlay(QWidget):
 
         self._leaving = True
         self.chat.hide()
-        self._fade(1.0, 0.0, 400, done, QEasingCurve.InOutQuad)  # 사라질 땐 깔끔하게 페이드만
+        self.orb.leaving = True  # 구가 오므라들며 사라진다
+        self._fade(1.0, 0.0, 450, done, QEasingCurve.InOutQuad)
 
     def _toggle(self):
         if self._leaving:

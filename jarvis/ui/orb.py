@@ -3,7 +3,7 @@ import math
 import time
 
 from PySide6.QtCore import QPointF, Qt, QTimer
-from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen, QRadialGradient
+from PySide6.QtGui import QColor, QPainter, QPen, QRadialGradient
 from PySide6.QtWidgets import QWidget
 
 from .. import meter
@@ -16,11 +16,6 @@ COLORS = {
     "acting": "#f59e0b",     # 화면 조작 중
 }
 
-def _rand(a, b):
-    return abs(math.sin(a * 12.9898 + b * 78.233)) % 1
-
-
-FX_TIME = 1.1  # 나타남/사라짐 연출 시간(초)
 SPEED = {"idle": 0.35, "listening": 0.6, "thinking": 1.8, "speaking": 0.8, "acting": 1.2}
 SIZE = 200
 RADIUS = 58
@@ -53,7 +48,7 @@ class Orb(QWidget):
         self.setFixedSize(SIZE, SIZE)
         self.state = "idle"
         self._angle = 0.0
-        self._fx = None
+        self.leaving = False  # 사라지는 중이면 구가 오므라든다
         self._scale = 1.0
         self._last = time.monotonic()
         timer = QTimer(self, interval=33)
@@ -63,20 +58,7 @@ class Orb(QWidget):
     def set_state(self, state):
         self.state = state
 
-    def burst(self):
-        """나타남 연출 시작: 점이 모이고 빛줄기가 훑는다. (사라짐은 창 페이드만)"""
-        self._fx = time.monotonic()
-
-    def _fx_progress(self, now):
-        if not self._fx:
-            return None
-        p = (now - self._fx) / FX_TIME
-        if p >= 1:
-            self._fx = None
-            return None
-        return p
-
-    def _project(self, now, scatter=0.0):
+    def _project(self, now):
         """각 점을 회전·변형해 화면 좌표와 깊이(z)로 바꾼다."""
         ca, sa = math.cos(self._angle), math.sin(self._angle)
         ct, st = math.cos(TILT), math.sin(TILT)
@@ -85,7 +67,6 @@ class Orb(QWidget):
             w = 1 + 0.04 * math.sin(now * 1.2 + i)  # 살짝 일렁임
             if self.state == "speaking":
                 w += 0.10 * math.sin(now * 7 + y * 5)  # 위아래로 물결
-            w += scatter * (0.8 + 0.7 * math.sin(i * 12.9898))  # 연출 중 점이 흩어진 정도
             x, y, z = x * w, y * w, z * w
             x, z = x * ca + z * sa, -x * sa + z * ca
             y, z = y * ct - z * st, y * st + z * ct
@@ -99,53 +80,27 @@ class Orb(QWidget):
         self._last = now
         listening = self.state == "listening"
         self._angle += (SPEED[self.state] + (meter.level * 8 if listening else 0)) * dt
-        target = 1 + (min(meter.level * 4, 0.35) if listening else 0)
+        target = 0.3 if self.leaving else 1 + (min(meter.level * 4, 0.35) if listening else 0)
         self._scale += (target - self._scale) * min(dt * 10, 1)
 
         color = QColor(COLORS[self.state])
         rgb = (color.red(), color.green(), color.blue())
-        fx = self._fx_progress(now)
-        scatter, fade = 0.0, 1.0
-        if fx is not None:
-            q = 1 - fx  # 흩어진 상태에서 모인다
-            scatter, fade = q * q * 1.2, 1 - q * 0.9
-            self._angle += q * 14 * dt  # 빠르게 돌다 느려진다
-        pts = self._project(now, scatter)
+        pts = self._project(now)
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(Qt.NoPen)
 
         center = QPointF(SIZE / 2, SIZE / 2)
         glow = QRadialGradient(center, RADIUS * self._scale * 1.6)
-        glow.setColorAt(0, QColor(*rgb, 70 + (int(140 * math.sin(math.pi * fx)) if fx is not None else 0)))  # 연출 중간에 핵이 번쩍
+        glow.setColorAt(0, QColor(*rgb, 70))
         glow.setColorAt(1, QColor(*rgb, 0))
         p.setBrush(glow)
         p.drawEllipse(center, RADIUS * self._scale * 1.6, RADIUS * self._scale * 1.6)
-        sweep_y = None
-        if fx is not None:  # 빛줄기가 위에서 아래로 훑고 지나간다
-            r = RADIUS * 1.15
-            sweep_y = SIZE / 2 - r + 2 * r * fx
-            half = math.sqrt(max(r * r - (sweep_y - SIZE / 2) ** 2, 0))
-            beam = QLinearGradient(SIZE / 2 - half, 0, SIZE / 2 + half, 0)
-            beam.setColorAt(0, QColor(191, 219, 254, 0))
-            beam.setColorAt(0.5, QColor(224, 242, 254, 230))
-            beam.setColorAt(1, QColor(191, 219, 254, 0))
-            p.setPen(QPen(QBrush(beam), 2))
-            p.drawLine(QPointF(SIZE / 2 - half, sweep_y), QPointF(SIZE / 2 + half, sweep_y))
-            p.setPen(Qt.NoPen)
-
         for a, b in EDGES:
             (x1, y1, z1), (x2, y2, z2) = pts[a], pts[b]
             depth = min(max((z1 + z2) / 4 + 0.5, 0), 1)  # 뒤쪽 선은 흐리게
-            keep = 1.0  # 등장 중에는 선이 제각각 뒤늦게 이어진다
-            if fx is not None:
-                keep = min(max((fx - 0.5 * _rand(a, b)) * 3 - 0.3, 0), 1)
-            if keep <= 0:
-                continue
-            mx, my = (x1 + x2) / 2, (y1 + y2) / 2
-            p.setPen(QPen(QColor(*rgb, int((25 + 95 * depth) * fade * keep)), 1))
-            p.drawLine(QPointF(mx + (x1 - mx) * keep, my + (y1 - my) * keep),
-                       QPointF(mx + (x2 - mx) * keep, my + (y2 - my) * keep))
+            p.setPen(QPen(QColor(*rgb, int(25 + 95 * depth)), 1))
+            p.drawLine(QPointF(x1, y1), QPointF(x2, y2))
 
         p.setPen(Qt.NoPen)
         for i, (x, y, z) in enumerate(pts):
@@ -153,10 +108,5 @@ class Orb(QWidget):
             size = 1.6 + 2.4 * depth
             if self.state == "thinking":
                 size *= 1 + 0.5 * math.sin(now * 5 + i)
-            c = QColor(*rgb, int((90 + 165 * depth) * fade))
-            if sweep_y is not None and abs(y - sweep_y) < 16:  # 빛줄기가 지나는 점은 하얗게 번쩍
-                hit = 1 - abs(y - sweep_y) / 16
-                c = QColor(int(rgb[0] + (235 - rgb[0]) * hit), int(rgb[1] + (245 - rgb[1]) * hit), 255, 255)
-                size *= 1 + 1.2 * hit
-            p.setBrush(c)
+            p.setBrush(QColor(*rgb, int(90 + 165 * depth)))
             p.drawEllipse(QPointF(x, y), size, size)
