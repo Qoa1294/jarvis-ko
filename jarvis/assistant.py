@@ -16,7 +16,7 @@ from .tts import say, stop as stop_speaking
 
 PHRASES = {
     "screenshot": "화면 보는 중", "click": "클릭하는 중", "type_text": "입력하는 중", "press_keys": "키 누르는 중",
-    "open_app": "앱 여는 중", "open_url": "페이지 여는 중", "close_app": "앱 닫는 중", "web_search": "검색하는 중",
+    "open_app": "앱 여는 중", "open_url": "페이지 여는 중", "close_app": "앱 닫는 중", "shutdown_pc": "전원 준비 중", "web_search": "검색하는 중",
     "play_youtube": "영상 찾는 중", "watch_video": "영상 보는 중", "find_files": "파일 찾는 중",
     "read_file": "파일 읽는 중", "write_file": "파일 만드는 중", "list_windows": "창 확인하는 중",
     "read_window": "창 읽는 중", "point_at": "가리키는 중", "read_note": "노트 읽는 중", "save_note": "노트 쓰는 중",
