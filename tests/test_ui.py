@@ -126,3 +126,21 @@ def test_small_wiggle_is_not_a_circle(overlay):
     from PySide6.QtCore import QPointF
     overlay.ink.points = [QPointF(100 + i, 100) for i in range(10)]
     assert overlay.circled_area() is None
+
+
+def test_ink_closes_and_locks_when_loop_meets_start(overlay, monkeypatch):
+    import math
+    from PySide6.QtCore import QPoint
+    from jarvis.ui import ink as ink_mod
+    overlay.state("listening")
+    QTest.qWait(20)
+    ink = overlay.ink
+    loop = [QPoint(300 + round(120 * math.cos(t / 30 * 2 * math.pi)), 300 + round(60 * math.sin(t / 30 * 2 * math.pi)))
+            for t in range(31)] + [QPoint(600, 600)]
+    for pos in loop:
+        monkeypatch.setattr(ink_mod.QCursor, "pos", staticmethod(lambda pos=pos: ink.mapToGlobal(pos)))
+        ink._step()
+    assert ink._closed_at is not None and not ink._drawing
+    assert ink.points[-1] == ink.points[0]  # 닫혔고, 그 뒤 (600, 600)은 안 그려졌다
+    ink.grab()
+    overlay.state("idle")

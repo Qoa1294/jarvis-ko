@@ -11,7 +11,9 @@ from PySide6.QtWidgets import QApplication, QWidget
 MIN_SIZE = 40  # 이보다 작게 움직였으면 그림이 아니라 그냥 손이 떨린 것
 PAD = 12  # 동그라미 바깥도 조금 같이 본다
 FADE = 0.6
-LINE = QColor("#60a5fa")
+LINE = QColor("#22e5e5")  # 형광 청록
+CLOSE_DIST = 28  # 선 끝이 시작점에 이만큼 가까워지면 동그라미가 닫힌 것
+FLASH = 0.5
 
 
 class Ink(QWidget):
@@ -23,6 +25,7 @@ class Ink(QWidget):
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.points = []  # 이 창 기준 좌표
         self._drawing = False
+        self._closed_at = None  # 동그라미가 닫힌 시각: 그 뒤로 선은 고정되고 밝아진다
         self._fade_from = None
         self._tick = QTimer(self, interval=16)
         self._tick.timeout.connect(self._step)
@@ -31,7 +34,7 @@ class Ink(QWidget):
         """선 그리기 시작 (말하기 키를 누름)."""
         # shortcut: 주 모니터 위에서만 그린다(스크린샷도 주 모니터뿐). 다중 모니터가 필요하면 같이 바꾼다
         self.setGeometry(QApplication.primaryScreen().geometry())
-        self.points, self._drawing, self._fade_from = [], True, None
+        self.points, self._drawing, self._fade_from, self._closed_at = [], True, None, None
         self.show()
         self._tick.start()
 
@@ -56,11 +59,23 @@ class Ink(QWidget):
         x1, y1 = min(max(xs) + PAD, self.width()), min(max(ys) + PAD, self.height())
         return round(x0 * dpr), round(y0 * dpr), round((x1 - x0) * dpr), round((y1 - y0) * dpr)
 
+    def _loops(self):
+        """한 바퀴 돌아 시작점 근처로 돌아왔나."""
+        pts = self.points
+        if len(pts) < 12:
+            return False
+        xs, ys = [q.x() for q in pts], [q.y() for q in pts]
+        big = max(xs) - min(xs) >= MIN_SIZE and max(ys) - min(ys) >= MIN_SIZE
+        return big and (pts[-1] - pts[0]).manhattanLength() < CLOSE_DIST
+
     def _step(self):
         if self._drawing:
             p = QPointF(self.mapFromGlobal(QCursor.pos()))
             if not self.points or (p - self.points[-1]).manhattanLength() > 2:
                 self.points.append(p)
+                if self._loops():
+                    self.points.append(self.points[0])  # 끝을 시작점에 붙여 닫는다
+                    self._drawing, self._closed_at = False, time.monotonic()
         if self._fade_from is not None and time.monotonic() - self._fade_from > FADE:
             self._tick.stop()
             self.points, self._fade_from = [], None
@@ -75,10 +90,14 @@ class Ink(QWidget):
         path = QPainterPath(self.points[0])
         for p in self.points[1:]:
             path.lineTo(p)
+        glow, wide = 0.6, 1.0  # 그리는 중엔 조금 흐리게
+        if self._closed_at is not None:  # 닫히면 번쩍 밝아졌다가 밝은 채로 고정
+            flash = max(0.0, 1 - (time.monotonic() - self._closed_at) / FLASH)
+            glow, wide = 1.4 + 0.6 * flash, 1.2 + 0.8 * flash
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        for width, a in ((12, 0.18), (6, 0.35), (3, 1.0)):  # 바깥 빛 번짐 → 가운데 선
+        for width, a in ((14, 0.15), (7, 0.35), (3.5, 0.9)):  # 바깥 빛 번짐 → 가운데 선 (흰색 없이 한 색)
             c = QColor(LINE)
-            c.setAlphaF(a * alpha)
-            p.setPen(QPen(c, width, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            c.setAlphaF(min(a * glow, 1.0) * alpha)
+            p.setPen(QPen(c, width * wide, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
             p.drawPath(path)
