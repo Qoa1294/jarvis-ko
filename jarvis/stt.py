@@ -1,8 +1,11 @@
+import threading
+
 from faster_whisper import WhisperModel
 
 from .config import SAMPLE_RATE, WHISPER_DEVICE, WHISPER_MODEL
 
 _model = None
+_lock = threading.Lock()  # 호출어 듣기와 본 인식이 동시에 모델을 쓰지 않게
 
 
 def load():
@@ -16,5 +19,6 @@ def transcribe(audio):
     if len(audio) < SAMPLE_RATE * 0.3:  # 너무 짧은 녹음은 무시
         return ""
     load()
-    segments, _ = _model.transcribe(audio, language="ko", vad_filter=True, beam_size=1)
-    return " ".join(s.text.strip() for s in segments).strip()
+    with _lock:
+        segments, _ = _model.transcribe(audio, language="ko", vad_filter=True, beam_size=1)
+        return " ".join(s.text.strip() for s in segments).strip()

@@ -104,3 +104,31 @@ def test_watch_video_runs_script_and_guards_paths(monkeypatch, tmp_path):
     assert seen[0][-4:] == ["--engine", "gemini", "--question", "뭐가 나와?"]
     assert tools.run("watch_video", {"source": "/etc/passwd"}, lambda q: True).startswith("실패")  # 홈 밖 파일은 올리지 않는다
     assert watch_video.SCRIPT.exists()
+
+
+def _wake():
+    import sys
+    from unittest import mock
+    for m in ("sounddevice", "faster_whisper"):  # 서버엔 없는 마이크/음성인식 라이브러리: 껍데기로 대신한다
+        sys.modules.setdefault(m, mock.MagicMock())
+    from jarvis import wake
+    return wake
+
+
+def test_wake_find_command():
+    find_command = _wake().find_command
+    assert find_command("헤이 자비스") == ""
+    assert find_command("헤이, 자비스 유튜브 열어줘") == "유튜브 열어줘"
+    assert find_command("저비스 지금 몇 시야?") == "지금 몇 시야"
+    assert find_command("오늘 날씨 어때") is None
+
+
+def test_wake_segmenter():
+    import numpy as np
+    BLOCK, Segmenter = _wake().BLOCK, _wake().Segmenter
+    s = Segmenter()
+    quiet, loud = np.zeros(BLOCK, "float32"), np.full(BLOCK, 0.1, "float32")
+    assert all(s.feed(quiet) is None for _ in range(20))
+    assert all(s.feed(loud) is None for _ in range(30))
+    out = [a for a in (s.feed(quiet) for _ in range(40)) if a is not None]
+    assert len(out) == 1 and len(out[0]) > 30 * BLOCK

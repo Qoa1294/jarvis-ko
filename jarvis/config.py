@@ -19,3 +19,4 @@ VOICE = os.getenv("JARVIS_VOICE", "ko-KR-InJoonNeural")
 NOTES_DIR = Path(os.getenv("JARVIS_NOTES", Path.home() / "Jarvis" / "notes"))
 VOICE_RATE = os.getenv("JARVIS_RATE", "+15%")  # 말하는 속도
 SAMPLE_RATE = 16000
+WAKE = os.getenv("JARVIS_WAKE", "1") != "0"  # "헤이 자비스" 호출. 끄려면 .env에 JARVIS_WAKE=0

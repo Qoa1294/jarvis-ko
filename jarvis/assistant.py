@@ -9,7 +9,7 @@ import time
 
 from . import mcp_tools, tools
 from .audio import record_while_pressed
-from .config import PROVIDER
+from .config import PROVIDER, WAKE
 from .hotkeys import talk
 from .stt import load, transcribe
 from .tts import say, stop as stop_speaking
@@ -97,6 +97,9 @@ def run(ui):
     ui.on_chat = lambda text: inbox.put(("text", text))
     ui.on_stop, ui.on_start = switch_off, switch_on
     threading.Thread(target=_listen, args=(ui, inbox), daemon=True).start()
+    if WAKE:
+        from .wake import watch
+        threading.Thread(target=watch, args=(ui, inbox), daemon=True).start()
     if ui.is_shown:
         _say(ui, GREETING)
     else:  # 숨긴 채 시작(컴퓨터 켤 때)이면 조용히 기다린다
@@ -109,7 +112,7 @@ def run(ui):
         ui.state("thinking")
         if kind == "voice":
             t0 = time.perf_counter()
-            text = transcribe(payload)
+            text = payload if isinstance(payload, str) else transcribe(payload)  # 호출어와 함께 한 말은 이미 글자다
             if not text or epoch[0] != mine:
                 ui.state("idle")
                 continue
