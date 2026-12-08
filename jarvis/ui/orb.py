@@ -29,7 +29,7 @@ def pick(rgb, bg):
     return rgb if dist(rgb) >= MIN_CONTRAST else max(FALLBACKS, key=dist)
 
 
-SHUTTER_TIME = 0.85  # 나타남/사라짐 연출 시간(초)
+SHUTTER_TIME = 0.65  # 나타남/사라짐 연출 시간(초)
 SPEED = {"idle": 0.35, "listening": 0.6, "thinking": 1.8, "speaking": 0.8, "acting": 1.2}
 SIZE = 200
 RADIUS = 58
