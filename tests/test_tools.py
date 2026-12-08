@@ -117,9 +117,10 @@ def _wake():
 
 def test_wake_find_command():
     find_command = _wake().find_command
-    assert find_command("헤이 자비스") == ""
-    assert find_command("헤이, 자비스 유튜브 열어줘") == "유튜브 열어줘"
-    assert find_command("저비스 지금 몇 시야?") == "지금 몇 시야"
+    assert find_command("노바") == ""
+    assert find_command("노바, 유튜브 열어줘") == "유튜브 열어줘"
+    assert find_command("로바 지금 몇 시야?") == "지금 몇 시야"
+    assert find_command("노래 틀어줘") is None
     assert find_command("오늘 날씨 어때") is None
 
 
