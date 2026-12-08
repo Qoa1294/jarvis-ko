@@ -56,12 +56,20 @@ class ChatWindow(QWidget):
         col.addWidget(bar)
 
         # 다른 곳을 누르면 바로 닫는다. 창 활성 변화 이벤트를 놓치는 경우를 대비해 주기적으로도 확인
-        self._watch = QTimer(self, interval=100)
+        self._watch = QTimer(self, interval=50)
         self._watch.timeout.connect(self._close_if_unfocused)
         self._shown_at = 0.0
 
     def _close_if_unfocused(self):
-        if self.isVisible() and not self.isActiveWindow() and time.monotonic() - self._shown_at > 0.5:
+        if not self.isVisible() or time.monotonic() - self._shown_at < 0.5:
+            return
+        outside = not self.isActiveWindow()
+        if sys.platform == "win32":  # Qt의 활성 판정을 못 믿을 때를 위해: 실제 포그라운드 창, 바깥 마우스 클릭도 본다
+            user32 = ctypes.windll.user32
+            outside = outside or user32.GetForegroundWindow() != int(self.winId())
+            clicked = user32.GetAsyncKeyState(0x01) & 0x8000 or user32.GetAsyncKeyState(0x02) & 0x8000
+            outside = outside or (clicked and not self.frameGeometry().contains(QCursor.pos()))
+        if outside:
             self.hide()
 
     def hideEvent(self, event):
