@@ -6,13 +6,15 @@ import ctypes
 import sys
 
 from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtGui import QCursor
-from PySide6.QtWidgets import QApplication, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtGui import QColor, QCursor
+from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel,
+                               QLineEdit, QVBoxLayout, QWidget)
 
 STYLE = """
-QLineEdit { background: rgba(14, 20, 34, 235); color: #7dd3fc; border: 2px solid #22d3ee;
-            border-radius: 10px; padding: 8px 14px; font-size: 16px;
-            font-family: Consolas, 'Malgun Gothic', monospace; }
+#bar { background: rgba(8, 14, 30, 240); border: 2px solid #22d3ee; border-radius: 6px; }
+QLabel { color: #22d3ee; font-size: 14px; }
+QLineEdit { background: transparent; color: #7dd3fc; border: none; font-size: 16px;
+            font-family: Consolas, 'Malgun Gothic', monospace; selection-background-color: #0e7490; }
 """
 WIDTH = 420
 OFFSET = 16  # 커서와 겹치지 않게 살짝 띄움
@@ -28,12 +30,18 @@ class ChatWindow(QWidget):
         self.setFixedWidth(WIDTH)
         self.active = False  # 단축키 스레드가 읽는다: 입력 중엔 음성 키를 가로채지 않음
 
-        self.input = QLineEdit(placeholderText="◉ 무엇이든 물어보세요…")
-        self.input.setStyleSheet(STYLE)
+        bar = QFrame(objectName="bar")
+        bar.setStyleSheet(STYLE)
+        glow = QGraphicsDropShadowEffect(blurRadius=18, xOffset=0, yOffset=0, color=QColor("#22d3ee"))
+        bar.setGraphicsEffect(glow)
+        self.input = QLineEdit()  # 안내 문구 없음: 깜빡이는 커서만
         self.input.returnPressed.connect(self._send)
+        row = QHBoxLayout(bar)
+        row.addWidget(QLabel("◉"))
+        row.addWidget(self.input)
         col = QVBoxLayout(self)
-        col.setContentsMargins(0, 0, 0, 0)
-        col.addWidget(self.input)
+        col.setContentsMargins(14, 14, 14, 14)  # 빛 번짐이 잘리지 않게 여백
+        col.addWidget(bar)
 
     def _send(self):
         text = self.input.text().strip()
