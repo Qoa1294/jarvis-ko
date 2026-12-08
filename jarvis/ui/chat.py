@@ -9,12 +9,10 @@ import time
 from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QCursor
 from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsDropShadowEffect, QHBoxLayout,
-                               QLabel, QLineEdit, QVBoxLayout, QWidget)
+                               QLineEdit, QVBoxLayout, QWidget)
 
 STYLE = """
 #bar { background: rgba(10, 18, 42, 240); border: 2px solid #3b82f6; border-radius: 6px; }
-#reply { background: rgba(10, 18, 42, 240); color: #bfdbfe; border: 1px solid #3b82f6; border-radius: 6px;
-         padding: 8px 12px; font-size: 13px; font-family: 'Malgun Gothic', sans-serif; }
 QLineEdit { background: transparent; color: #bfdbfe; border: none; font-size: 13px;
             font-family: Consolas, 'Malgun Gothic', monospace; selection-background-color: #1d4ed8; }
 """
@@ -53,12 +51,8 @@ class ChatWindow(QWidget):
         row = QHBoxLayout(bar)
         row.setContentsMargins(10, 3, 10, 3)
         row.addWidget(self.input)
-        self.reply = QLabel(objectName="reply", wordWrap=True, textFormat=Qt.PlainText)  # 채팅으로 물은 답이 여기 글자로 나온다
-        self.reply.setStyleSheet(STYLE)
-        self.reply.hide()
         col = QVBoxLayout(self)
         col.setContentsMargins(MARGIN, MARGIN, MARGIN, MARGIN)  # 빛 번짐이 잘리지 않게 여백
-        col.addWidget(self.reply)
         col.addWidget(bar)
 
         # 다른 곳을 누르면 바로 닫는다. 창 활성 변화 이벤트를 놓치는 경우를 대비해 주기적으로도 확인
@@ -79,22 +73,12 @@ class ChatWindow(QWidget):
         if not text:
             return
         self.input.clear()
-        self.show_reply("…")  # 답이 올 때까지. 창은 열어 둬서 이어서 물을 수 있다
+        self.hide()  # 답은 구체 아래 자막에 글자로 나온다
         self.submitted.emit(text)
-
-    def show_reply(self, text):
-        bottom = self.y() + self.height()  # 입력줄 위치는 그대로, 위로 자란다
-        self.reply.setText(text)
-        self.reply.setFixedWidth(WIDTH - 2 * MARGIN)  # 줄바꿈되는 라벨은 너비를 정해 줘야 높이가 맞다
-        self.reply.setFixedHeight(self.reply.heightForWidth(WIDTH - 2 * MARGIN))
-        self.reply.show()
-        self.adjustSize()
-        self.move(self.x(), max(bottom - self.height(), 0))
 
     def open_at_cursor(self):
         pos = QCursor.pos()
         area = QApplication.screenAt(pos).availableGeometry()
-        self.reply.hide()
         self.adjustSize()
         x = min(pos.x() - MARGIN + OFFSET, area.right() - self.width())
         y = max(pos.y() - self.height() + MARGIN - OFFSET, area.top())  # 커서 오른쪽 위

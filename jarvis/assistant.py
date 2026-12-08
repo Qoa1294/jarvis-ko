@@ -1,7 +1,7 @@
 """음성 비서 본체. 화면 표시는 ui(Overlay)에 맡긴다.
 
 입력은 두 갈래가 한 줄(inbox)로 모인다: ("voice", 녹음) 또는 ("text", 채팅 글).
-음성으로 물으면 음성+자막으로, 채팅으로 물으면 채팅창에 글로만 답한다.
+음성으로 물으면 음성+자막으로, 채팅으로 물으면 자막 글로만 답한다.
 """
 import queue
 import threading
@@ -97,7 +97,7 @@ def run(ui):
             answer = "죄송해요, 오류가 났어요."
         if kind == "voice":
             _say(ui, answer)
-        else:  # 채팅으로 물으면 채팅으로 답하고 말하지 않는다
+        else:  # 채팅으로 물으면 글자로만 답하고 말하지 않는다
             print(f"자비스: {answer}")
             ui.chat_reply(answer)
             ui.state("idle")

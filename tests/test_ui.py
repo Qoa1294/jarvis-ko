@@ -51,9 +51,10 @@ def test_toggle_and_chat(overlay):
     overlay.chat.input.setText("메모장 열어줘")
     overlay.chat.input.returnPressed.emit()
     assert sent == ["메모장 열어줘"]
-    overlay.chat_reply("열었어요 <b>")  # 채팅으로 물은 답은 채팅창에 글자로
+    assert not overlay.chat.isVisible()  # Enter를 누르면 채팅창은 사라진다
+    overlay.chat_reply("열었어요")  # 답은 자막 글자로
     QApplication.processEvents()
-    assert overlay.chat.reply.isVisible() and overlay.chat.reply.text() == "열었어요 <b>"
+    assert overlay.label.isVisible() and overlay.label.text() == "열었어요"
 
 
 def test_orb_color_adapts_to_background():

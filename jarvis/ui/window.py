@@ -77,7 +77,7 @@ class Overlay(QWidget):
         self.ask_hidden.connect(self._hide_ask)
         self.toggled.connect(self._toggle)
         self.chat_requested.connect(self._open_chat)
-        self.chat_replied.connect(self._chat_reply)
+        self.chat_replied.connect(self._show_text)  # 채팅 답은 말 없이 자막으로
         self._dock()
 
     # --- 다른 스레드에서 부르는 인터페이스 ---
@@ -129,12 +129,6 @@ class Overlay(QWidget):
         if self._leaving:
             return
         self._disappear() if self.isVisible() else self._appear()
-
-    def _chat_reply(self, text):
-        if self.chat.isVisible():
-            self.chat.show_reply(text)
-        else:  # 그 사이 채팅창을 닫았으면 자막으로 대신 보여 준다
-            self._show_text(text)
 
     def _open_chat(self):
         if not self.isVisible() and not self._leaving:
