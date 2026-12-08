@@ -9,16 +9,29 @@ import time
 from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QCursor
 from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsDropShadowEffect, QHBoxLayout,
-                               QLineEdit, QVBoxLayout, QWidget)
+                               QLabel, QLineEdit, QVBoxLayout, QWidget)
 
 STYLE = """
 #bar { background: rgba(10, 18, 42, 240); border: 2px solid #3b82f6; border-radius: 6px; }
+#reply { background: rgba(10, 18, 42, 240); color: #bfdbfe; border: 1px solid #3b82f6; border-radius: 6px;
+         padding: 8px 12px; font-size: 13px; font-family: 'Malgun Gothic', sans-serif; }
 QLineEdit { background: transparent; color: #bfdbfe; border: none; font-size: 13px;
             font-family: Consolas, 'Malgun Gothic', monospace; selection-background-color: #1d4ed8; }
 """
 WIDTH = 230
 MARGIN = 10  # 창 가장자리의 투명 여백(빛 번짐용). 막대 모서리를 커서에 맞추려고 뺀다
 OFFSET = 2  # 커서에 거의 붙인다
+
+
+def _force_foreground(hwnd):
+    """다른 앱이 포커스를 쥐고 있어도 채팅창이 키보드 입력을 받게 한다 (그 앱의 입력 큐에 잠깐 붙었다 뗀다)."""
+    user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+    fg_thread = user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)
+    me = kernel32.GetCurrentThreadId()
+    user32.AttachThreadInput(fg_thread, me, True)
+    user32.BringWindowToTop(hwnd)
+    user32.SetForegroundWindow(hwnd)
+    user32.AttachThreadInput(fg_thread, me, False)
 
 
 class ChatWindow(QWidget):
@@ -40,8 +53,12 @@ class ChatWindow(QWidget):
         row = QHBoxLayout(bar)
         row.setContentsMargins(10, 3, 10, 3)
         row.addWidget(self.input)
+        self.reply = QLabel(objectName="reply", wordWrap=True, textFormat=Qt.PlainText)  # 채팅으로 물은 답이 여기 글자로 나온다
+        self.reply.setStyleSheet(STYLE)
+        self.reply.hide()
         col = QVBoxLayout(self)
         col.setContentsMargins(MARGIN, MARGIN, MARGIN, MARGIN)  # 빛 번짐이 잘리지 않게 여백
+        col.addWidget(self.reply)
         col.addWidget(bar)
 
         # 다른 곳을 누르면 바로 닫는다. 창 활성 변화 이벤트를 놓치는 경우를 대비해 주기적으로도 확인
@@ -62,12 +79,22 @@ class ChatWindow(QWidget):
         if not text:
             return
         self.input.clear()
-        self.hide()
+        self.show_reply("…")  # 답이 올 때까지. 창은 열어 둬서 이어서 물을 수 있다
         self.submitted.emit(text)
+
+    def show_reply(self, text):
+        bottom = self.y() + self.height()  # 입력줄 위치는 그대로, 위로 자란다
+        self.reply.setText(text)
+        self.reply.setFixedWidth(WIDTH - 2 * MARGIN)  # 줄바꿈되는 라벨은 너비를 정해 줘야 높이가 맞다
+        self.reply.setFixedHeight(self.reply.heightForWidth(WIDTH - 2 * MARGIN))
+        self.reply.show()
+        self.adjustSize()
+        self.move(self.x(), max(bottom - self.height(), 0))
 
     def open_at_cursor(self):
         pos = QCursor.pos()
         area = QApplication.screenAt(pos).availableGeometry()
+        self.reply.hide()
         self.adjustSize()
         x = min(pos.x() - MARGIN + OFFSET, area.right() - self.width())
         y = max(pos.y() - self.height() + MARGIN - OFFSET, area.top())  # 커서 오른쪽 위
@@ -77,8 +104,8 @@ class ChatWindow(QWidget):
         self.show()
         self.raise_()
         self.activateWindow()
-        if sys.platform == "win32":  # 다른 앱이 포커스를 쥐고 있어도 앞으로 가져온다
-            ctypes.windll.user32.SetForegroundWindow(int(self.winId()))
+        if sys.platform == "win32":
+            _force_foreground(int(self.winId()))
         self.input.setFocus()
 
     def keyPressEvent(self, event):
