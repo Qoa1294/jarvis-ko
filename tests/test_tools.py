@@ -43,3 +43,9 @@ def test_notes_roundtrip_and_traversal(tmp_path, monkeypatch):
     tools.run("save_note", {"name": "projects/a", "content": "안녕"}, lambda q: True)
     assert tools.run("read_note", {"name": "projects/a"}, lambda q: True) == "안녕"
     assert tools.run("read_note", {"name": "../../etc/passwd"}, lambda q: True).startswith("실패")
+
+
+def test_youtube_first_video_id():
+    from jarvis.tools.play_youtube import first_video_id
+    assert first_video_id('..."videoId":"dQw4w9WgXcQ","x"..."videoId":"aaaaaaaaaaa"') == "dQw4w9WgXcQ"
+    assert not first_video_id("<html></html>")

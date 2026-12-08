@@ -1,7 +1,7 @@
 """음성 비서 본체. 화면 표시는 ui(Overlay)에 맡긴다.
 
 입력은 두 갈래가 한 줄(inbox)로 모인다: ("voice", 녹음) 또는 ("text", 채팅 글).
-음성으로 물으면 음성+자막으로, 채팅으로 물으면 채팅창에 글로만 답한다.
+어느 쪽으로 물어도 음성+자막으로 답한다.
 """
 import queue
 import threading
@@ -30,7 +30,7 @@ def _listen(ui, inbox):
         inbox.put(("voice", audio))
 
 
-def confirm(ui, question, inbox, by_voice):
+def confirm(ui, question, inbox):
     """위험한 명령 확인. 버튼, 음성, 채팅 중 먼저 온 답을 쓴다. 60초 안에 답이 없으면 취소."""
     result = {}
     done = threading.Event()
@@ -40,9 +40,8 @@ def confirm(ui, question, inbox, by_voice):
         done.set()
 
     ui.ask(question, answer)
-    if by_voice:
-        ui.state("speaking")
-        say(question)
+    ui.state("speaking")
+    say(question)
     ui.state("idle")
     deadline = time.monotonic() + 60
     while not done.is_set() and time.monotonic() < deadline:
@@ -66,8 +65,7 @@ def run(ui):
         from .brain import Brain
     print(f"두뇌: {PROVIDER}")
     inbox = queue.Queue()
-    mode = {"voice": True}
-    brain = Brain(lambda q: confirm(ui, q, inbox, mode["voice"]))
+    brain = Brain(lambda q: confirm(ui, q, inbox))
     load()
     tools.on_run = lambda name: ui.state("acting")
     ui.on_chat = lambda text: inbox.put(("text", text))
@@ -87,7 +85,7 @@ def run(ui):
         else:
             text = payload
             print(f"나(채팅): {text}")
-        mode["voice"] = kind == "voice"
+            ui.text(f"나: {text}")
         t1 = time.perf_counter()
         try:
             answer = brain.ask(text)
@@ -95,9 +93,4 @@ def run(ui):
         except Exception as e:  # API 오류로 프로그램이 죽지 않게
             print(f"오류: {e}")
             answer = "죄송해요, 오류가 났어요."
-        if kind == "voice":
-            _say(ui, answer)
-        else:
-            print(f"자비스: {answer}")
-            ui.chat_reply(answer)
-            ui.state("idle")
+        _say(ui, answer)

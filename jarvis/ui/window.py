@@ -1,4 +1,4 @@
-"""화면 오른쪽 위에 떠 있는 투명 창: 구체 + 자막 + 예/아니오 버튼 (+ 채팅창).
+"""화면 오른쪽 위에 떠 있는 투명 창: 구체 + 자막 + 예/아니오 버튼 (채팅 입력창은 마우스 옆).
 
 assistant와 단축키는 다른 스레드에서 부르므로, 공개 메서드는 시그널로 GUI 스레드에 넘긴다.
 """
@@ -28,7 +28,6 @@ class Overlay(QWidget):
     ask_hidden = Signal()
     toggled = Signal()
     chat_requested = Signal()
-    chat_replied = Signal(str)
 
     def __init__(self):
         super().__init__()
@@ -73,7 +72,6 @@ class Overlay(QWidget):
         self.ask_hidden.connect(self._hide_ask)
         self.toggled.connect(self._toggle)
         self.chat_requested.connect(self._open_chat)
-        self.chat_replied.connect(self.chat.reply)
         self._dock()
 
     # --- 다른 스레드에서 부르는 인터페이스 ---
@@ -96,9 +94,6 @@ class Overlay(QWidget):
     def open_chat(self):
         self.chat_requested.emit()
 
-    def chat_reply(self, text):
-        self.chat_replied.emit(text)
-
     # --- GUI 스레드 ---
     def showEvent(self, event):
         self.is_shown = True
@@ -117,7 +112,7 @@ class Overlay(QWidget):
 
     def _open_chat(self):
         self.show()
-        self.chat.open_at(self.x() + self.width() - self.orb.width() - self.chat.width() - 8, self.y())
+        self.chat.open_at_cursor()
 
     def _dock(self):
         """오른쪽 위 구석에 붙인다. 내용 크기가 바뀔 때마다 다시 호출."""

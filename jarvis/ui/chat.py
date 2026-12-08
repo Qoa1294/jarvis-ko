@@ -1,18 +1,21 @@
-"""채팅창: 글자로 자비스와 대화한다. Enter 보내기, Esc 닫기."""
+"""마우스 옆에 뜨는 한 줄 입력창. Enter 보내기, Esc 또는 다른 곳 클릭하면 닫힘.
+
+답은 자비스가 말로 하고 구체 아래 자막으로도 보여 준다.
+"""
 import ctypes
-import html
 import sys
 
 from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtWidgets import QFrame, QLineEdit, QTextBrowser, QVBoxLayout, QWidget
+from PySide6.QtGui import QCursor
+from PySide6.QtWidgets import QApplication, QLineEdit, QVBoxLayout, QWidget
 
 STYLE = """
-#panel { background: rgba(20, 24, 36, 225); border-radius: 14px; }
-QTextBrowser { background: transparent; color: white; border: none; font-size: 14px; }
-QLineEdit { background: rgba(255, 255, 255, 25); color: white; border: 1px solid #3b82f6;
-            border-radius: 8px; padding: 6px 10px; font-size: 14px; }
+QLineEdit { background: rgba(14, 20, 34, 235); color: #7dd3fc; border: 2px solid #22d3ee;
+            border-radius: 10px; padding: 8px 14px; font-size: 16px;
+            font-family: Consolas, 'Malgun Gothic', monospace; }
 """
-WIDTH = 340
+WIDTH = 420
+OFFSET = 16  # 커서와 겹치지 않게 살짝 띄움
 
 
 class ChatWindow(QWidget):
@@ -25,17 +28,11 @@ class ChatWindow(QWidget):
         self.setFixedWidth(WIDTH)
         self.active = False  # 단축키 스레드가 읽는다: 입력 중엔 음성 키를 가로채지 않음
 
-        panel = QFrame(self, objectName="panel")
-        panel.setStyleSheet(STYLE)
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.addWidget(panel)
-        col = QVBoxLayout(panel)
-        self.log = QTextBrowser()
-        self.log.setFixedHeight(260)
-        self.input = QLineEdit(placeholderText="메시지 입력 (Enter 보내기, Esc 닫기)")
+        self.input = QLineEdit(placeholderText="◉ 무엇이든 물어보세요…")
+        self.input.setStyleSheet(STYLE)
         self.input.returnPressed.connect(self._send)
-        col.addWidget(self.log)
+        col = QVBoxLayout(self)
+        col.setContentsMargins(0, 0, 0, 0)
         col.addWidget(self.input)
 
     def _send(self):
@@ -43,16 +40,15 @@ class ChatWindow(QWidget):
         if not text:
             return
         self.input.clear()
-        self._append("나", text)
+        self.hide()
         self.submitted.emit(text)
 
-    def reply(self, text):
-        self._append("자비스", text)
-
-    def _append(self, who, text):
-        self.log.append(f"<b>{who}</b>: {html.escape(text)}")
-
-    def open_at(self, x, y):
+    def open_at_cursor(self):
+        pos = QCursor.pos()
+        area = QApplication.screenAt(pos).availableGeometry()
+        self.adjustSize()
+        x = min(pos.x() + OFFSET, area.right() - self.width())
+        y = min(pos.y() + OFFSET, area.bottom() - self.height())
         self.move(x, y)
         self.show()
         self.raise_()
@@ -70,4 +66,6 @@ class ChatWindow(QWidget):
     def changeEvent(self, event):
         if event.type() == QEvent.ActivationChange:
             self.active = self.isActiveWindow()
+            if not self.active:  # 다른 곳을 누르면 닫는다
+                self.hide()
         super().changeEvent(event)

@@ -50,6 +50,4 @@ def test_toggle_and_chat(overlay):
     overlay.chat.input.setText("메모장 열어줘")
     overlay.chat.input.returnPressed.emit()
     assert sent == ["메모장 열어줘"]
-    overlay.chat_reply("열었어요 <b>")
-    QApplication.processEvents()
-    assert "열었어요 &lt;b&gt;" in overlay.chat.log.toHtml()
+    assert not overlay.chat.isVisible()  # 보내면 입력창은 닫힌다
