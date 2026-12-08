@@ -162,7 +162,7 @@ def test_busy_caption_animates_then_gives_way_to_reply(overlay):
     overlay.state("acting")
     QTest.qWait(30)
     first = overlay.label.text()
-    assert overlay.label.isVisible() and "파일 찾는 중" in first
+    assert overlay.label.isVisible() and "파일 찾는 중" in first and "●" in first
     QTest.qWait(500)
     assert overlay.label.text() != first  # 점이 움직인다
     overlay.state("speaking")

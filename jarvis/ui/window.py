@@ -10,15 +10,17 @@ from .ink import Ink
 from .orb import Orb
 from .pointer import Pointer
 
-LABEL_STYLE = (
-    "background: rgba(20, 24, 36, 215); color: white; border-radius: 12px;"
-    "padding: 8px 12px; font-size: 14px;"
+FONT = "font-family: 'Malgun Gothic', Consolas, sans-serif; font-size: 13px;"
+LABEL_STYLE = (  # 채팅창과 같은 남색 바탕 + 파란 테두리
+    "background: rgba(10, 18, 42, 238); color: #bfdbfe; border: 1.5px solid #3b82f6;"
+    f"border-radius: 6px; padding: 7px 13px; {FONT}"
 )
 BUTTON_STYLE = (
-    "QPushButton { background: rgba(20, 24, 36, 215); color: white; border-radius: 10px;"
-    "padding: 6px 18px; font-size: 14px; }"
-    "QPushButton:hover { background: #3b82f6; }"
+    "QPushButton { background: rgba(10, 18, 42, 238); color: #93c5fd; border: 1.5px solid #3b82f6;"
+    f"border-radius: 6px; padding: 5px 20px; {FONT} }}"
+    "QPushButton:hover { background: #1d4ed8; color: white; }"
 )
+YES_STYLE = BUTTON_STYLE + "QPushButton { background: #2563eb; color: white; }QPushButton:hover { background: #3b82f6; }"
 MARGIN = 20
 MAX_LABEL_WIDTH = 320
 
@@ -55,7 +57,7 @@ class Overlay(QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         for text, value in (("허락", True), ("거절", False)):
             b = QPushButton(text)
-            b.setStyleSheet(BUTTON_STYLE)
+            b.setStyleSheet(YES_STYLE if value else BUTTON_STYLE)
             b.clicked.connect(lambda _=False, v=value: self._answer(v))
             row.addWidget(b)
         self.buttons.hide()
@@ -212,10 +214,11 @@ class Overlay(QWidget):
             self._anchor = QPoint(self.x() + self.width(), self.y())
             QSettings("jarvis-ko", "jarvis").setValue("anchor", self._anchor)
 
-    def _set_label(self, text):
-        # 줄바꿈되는 라벨은 너비를 정해 줘야 높이가 맞게 계산된다
-        self.label.setText(text)
-        width = min(MAX_LABEL_WIDTH, self.label.fontMetrics().horizontalAdvance(text) + 40)
+    def _set_label(self, text, rich=None):
+        # 줄바꿈되는 라벨은 너비를 정해 줘야 높이가 맞게 계산된다. rich: 색 입힌 글(우리가 만든 것만, AI 글은 항상 일반 글)
+        self.label.setTextFormat(Qt.RichText if rich else Qt.PlainText)
+        self.label.setText(rich or text)
+        width = min(MAX_LABEL_WIDTH, self.label.fontMetrics().horizontalAdvance(text) + 44)
         self.label.setFixedWidth(width)
         self.label.setFixedHeight(self.label.heightForWidth(width))
         self.label.show()
@@ -239,7 +242,8 @@ class Overlay(QWidget):
             return
         n = self._busy_n = self._busy_n % 3 + 1
         self._hide_timer.stop()
-        self._set_label(f"{self.activity}  " + "●" * n + "○" * (3 - n))
+        dots = f'<span style="color:#60a5fa">{"●" * n}</span><span style="color:#1e3a8a">{"●" * (3 - n)}</span>'
+        self._set_label(f"{self.activity}  ●●●", f"{self.activity} &nbsp;{dots}")  # 폭은 점 셋 기준으로 고정
         self._busy_shown = True
         self._dock()
 
