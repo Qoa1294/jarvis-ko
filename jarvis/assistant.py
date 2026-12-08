@@ -106,9 +106,18 @@ def run(ui):
             text = payload
             print(f"나(채팅): {text}")
         mode["voice"] = kind == "voice"
+        images = []
+        area = ui.circled_area() if kind == "voice" else None
+        if area:  # 말하며 동그라미 친 곳이 있으면 그 부분을 같이 보여 준다
+            try:
+                data = tools._screen.capture_area(*area)
+                images = [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": data}}]
+                text = f"(내가 화면에서 동그라미 친 부분을 첨부함. 이 부분에 대해 묻는 것) {text}"
+            except Exception as e:
+                print(f"(동그라미 영역 캡처 실패: {e})")
         t1 = time.perf_counter()
         try:
-            answer = brain.ask(text)
+            answer = brain.ask(text, images)
             print(f"(생각 {time.perf_counter() - t1:.1f}초)")
         except Exception as e:  # API 오류로 프로그램이 죽지 않게
             print(f"오류: {e}")

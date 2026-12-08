@@ -32,6 +32,19 @@ def capture():
     return base64.standard_b64encode(buf.getvalue()).decode(), img.width, img.height
 
 
+def capture_area(x, y, w, h):
+    """화면의 한 부분(실제 픽셀)을 PNG base64로."""
+    _dpi_aware()
+    import pyautogui
+
+    img = pyautogui.screenshot(region=(x, y, w, h))
+    if img.width > MAX_WIDTH:
+        img = img.resize((MAX_WIDTH, round(img.height * MAX_WIDTH / img.width)))
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return base64.standard_b64encode(buf.getvalue()).decode()
+
+
 def to_screen(x, y):
     """모델이 본 이미지 좌표 -> 실제 화면 좌표"""
     return round(x * _scale), round(y * _scale)

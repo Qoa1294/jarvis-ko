@@ -103,3 +103,26 @@ def test_pointer_shows_and_tool_calls_it(overlay):
     g = overlay.pointer.geometry()
     assert g.contains(100, 80)  # 가리킨 점이 표시 창 안에 있다 (배율 1 가정)
     overlay.pointer.hide()
+
+
+def test_ink_circle_gives_area_and_follows_state(overlay):
+    from PySide6.QtCore import QPointF
+    overlay.state("listening")
+    QTest.qWait(30)
+    assert overlay.ink.isVisible()
+    overlay.ink.points = [QPointF(100 + 60 * dx, 100 + 40 * dy) for dx, dy in
+                          ((0, 0), (1, 0), (1, 1), (0, 1), (0, 0), (0.5, 0.5))]
+    overlay.ink.grab()  # 그리기에서 예외가 없어야 한다
+    assert overlay.circled_area() == (88, 88, 84, 64)  # 배율 1: 선 둘레 + 여백 12
+    overlay.state("thinking")
+    QTest.qWait(30)
+    assert overlay.circled_area()  # 답하는 동안 남는다
+    overlay.state("idle")
+    QTest.qWait(800)
+    assert not overlay.ink.isVisible() and overlay.circled_area() is None
+
+
+def test_small_wiggle_is_not_a_circle(overlay):
+    from PySide6.QtCore import QPointF
+    overlay.ink.points = [QPointF(100 + i, 100) for i in range(10)]
+    assert overlay.circled_area() is None

@@ -6,6 +6,7 @@ from PySide6.QtCore import QPoint, QSettings, Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMenu, QPushButton, QVBoxLayout, QWidget
 
 from .chat import ChatWindow
+from .ink import Ink
 from .orb import Orb
 from .pointer import Pointer
 
@@ -66,6 +67,7 @@ class Overlay(QWidget):
         col.addWidget(self.buttons, alignment=Qt.AlignRight)
 
         self.pointer = Pointer()
+        self.ink = Ink()
         self.chat = ChatWindow()
         self.chat.submitted.connect(lambda t: self.on_chat and self.on_chat(t))
 
@@ -76,6 +78,7 @@ class Overlay(QWidget):
         self._hide_timer.timeout.connect(self._hide_label)
         self._callback = None
         self.state_changed.connect(self.orb.set_state)
+        self.state_changed.connect(self._ink_follow)
         self.text_changed.connect(self._show_text)
         self.ask_shown.connect(self._show_ask)
         self.ask_hidden.connect(self._hide_ask)
@@ -106,6 +109,19 @@ class Overlay(QWidget):
 
     def chat_reply(self, text):
         self.chat_replied.emit(text)
+
+    def _ink_follow(self, state):
+        """듣는 동안 선을 그리고, 다 들으면 멈추고, 답이 끝나면 지운다."""
+        if state == "listening":
+            self.ink.begin()
+        elif state == "idle":
+            self.ink.clear()
+        else:
+            self.ink.end()
+
+    def circled_area(self):
+        """방금 동그라미 친 곳(실제 화면 픽셀) 또는 None. 다른 스레드에서 읽어도 된다."""
+        return self.ink.area()
 
     def point(self, x, y, label=""):
         self.point_requested.emit(x, y, label)

@@ -43,8 +43,10 @@ class GeminiBrain:
         while len(self.contents) > MAX_MESSAGES or (self.contents and not is_user_text(self.contents[0])):
             self.contents.pop(0)
 
-    def ask(self, text):
-        self.contents.append(types.Content(role="user", parts=[types.Part(text=text)]))
+    def ask(self, text, images=()):
+        """images: 도구 결과와 같은 모양의 이미지 블록들 (동그라미 친 화면 등)."""
+        parts = [types.Part(text=text)] + _split(list(images))[1]
+        self.contents.append(types.Content(role="user", parts=parts))
         self._trim()
         config = types.GenerateContentConfig(
             system_instruction=system(),
