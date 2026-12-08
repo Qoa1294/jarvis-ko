@@ -47,12 +47,9 @@ def _fibonacci_sphere(n):
 
 
 POINTS = _fibonacci_sphere(N)
-# 각 점을 가장 가까운 3개 이웃과 잇는다
-EDGES = sorted({
-    tuple(sorted((i, j)))
-    for i, p in enumerate(POINTS)
-    for j in sorted(range(N), key=lambda j: math.dist(p, POINTS[j]))[1:4]
-})
+# 가까운 점끼리 모두 잇는다: 점 사이가 비지 않는 촘촘한 그물
+LINK = 0.6
+EDGES = [(i, j) for i in range(N) for j in range(i + 1, N) if math.dist(POINTS[i], POINTS[j]) < LINK]
 
 
 class Orb(QWidget):
