@@ -1,11 +1,12 @@
 """Gemini 두뇌 (무료 구글 API 키로 사용 가능). Brain과 같은 ask() 인터페이스."""
 import base64
+import time
 
 from google import genai
 from google.genai import types
 
 from . import tools
-from .config import GEMINI_MODEL
+from .config import GEMINI_MODEL, THINKING
 from .prompt import MAX_MESSAGES, MAX_STEPS, system
 
 DECLARATIONS = [
@@ -48,12 +49,15 @@ class GeminiBrain:
         config = types.GenerateContentConfig(
             system_instruction=system(),
             tools=[types.Tool(function_declarations=DECLARATIONS)],
+            thinking_config=types.ThinkingConfig(thinking_level=THINKING.upper()),
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
         for _ in range(MAX_STEPS):
+            t = time.perf_counter()
             resp = self.client.models.generate_content(
                 model=GEMINI_MODEL, contents=self.contents, config=config
             )
+            print(f"  (모델 호출 {time.perf_counter() - t:.1f}초)")
             reply = resp.candidates[0].content
             self.contents.append(reply)
             calls = [p.function_call for p in reply.parts or [] if p.function_call]

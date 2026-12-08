@@ -13,6 +13,7 @@ PROVIDER = os.getenv(
     "JARVIS_PROVIDER",
     "gemini" if (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")) and not os.getenv("ANTHROPIC_API_KEY") else "claude",
 )
+THINKING = os.getenv("JARVIS_THINKING", "minimal")  # 생각 깊이: minimal|low|medium|high (낮을수록 빠름)
 WHISPER_MODEL = os.getenv("JARVIS_WHISPER", "small")
 WHISPER_DEVICE = os.getenv("JARVIS_DEVICE", "cpu")  # GTX 960은 cpu가 안전, 시도하려면 cuda
 VOICE = os.getenv("JARVIS_VOICE", "ko-KR-SunHiNeural")
