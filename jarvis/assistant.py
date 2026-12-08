@@ -70,7 +70,7 @@ def run(ui):
     tools.on_run = lambda name: ui.state("acting")
     ui.on_chat = lambda text: inbox.put(("text", text))
     threading.Thread(target=_listen, args=(ui, inbox), daemon=True).start()
-    _say(ui, "안녕하세요, 연결되었습니다.")
+    _say(ui, "연결되었습니다. 안녕하세요.")
     while True:
         kind, payload = inbox.get()
         ui.state("thinking")

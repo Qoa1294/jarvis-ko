@@ -15,6 +15,7 @@ COLORS = {
     "speaking": "#22d3ee",   # 표면이 물결친다
     "acting": "#f59e0b",     # 화면 조작 중
 }
+FX_TIME = 0.9  # 나타남/사라짐 연출 시간(초)
 SPEED = {"idle": 0.35, "listening": 0.6, "thinking": 1.8, "speaking": 0.8, "acting": 1.2}
 SIZE = 200
 RADIUS = 58
@@ -47,6 +48,7 @@ class Orb(QWidget):
         self.setFixedSize(SIZE, SIZE)
         self.state = "idle"
         self._angle = 0.0
+        self._fx = None
         self._scale = 1.0
         self._last = time.monotonic()
         timer = QTimer(self, interval=33)
@@ -56,7 +58,20 @@ class Orb(QWidget):
     def set_state(self, state):
         self.state = state
 
-    def _project(self, now):
+    def burst(self, kind):
+        """나타남("in") / 사라짐("out") 연출 시작: 점이 모이거나 흩어지고 고리가 퍼진다."""
+        self._fx = (kind, time.monotonic())
+
+    def _fx_progress(self, now):
+        if not self._fx:
+            return None
+        p = (now - self._fx[1]) / FX_TIME
+        if p >= 1:
+            self._fx = None
+            return None
+        return p
+
+    def _project(self, now, scatter=0.0):
         """각 점을 회전·변형해 화면 좌표와 깊이(z)로 바꾼다."""
         ca, sa = math.cos(self._angle), math.sin(self._angle)
         ct, st = math.cos(TILT), math.sin(TILT)
@@ -65,6 +80,7 @@ class Orb(QWidget):
             w = 1 + 0.04 * math.sin(now * 1.2 + i)  # 살짝 일렁임
             if self.state == "speaking":
                 w += 0.10 * math.sin(now * 7 + y * 5)  # 위아래로 물결
+            w += scatter * (0.8 + 0.7 * math.sin(i * 12.9898))  # 연출 중 점이 흩어진 정도
             x, y, z = x * w, y * w, z * w
             x, z = x * ca + z * sa, -x * sa + z * ca
             y, z = y * ct - z * st, y * st + z * ct
@@ -83,7 +99,15 @@ class Orb(QWidget):
 
         color = QColor(COLORS[self.state])
         rgb = (color.red(), color.green(), color.blue())
-        pts = self._project(now)
+        fx = self._fx_progress(now)
+        scatter, fade, ring = 0.0, 1.0, None
+        if fx is not None:
+            kind = self._fx[0]
+            q = fx if kind == "out" else 1 - fx  # in은 흩어진 상태에서 모인다
+            scatter, fade = q * q * 1.2, 1 - q * 0.9
+            self._angle += (1 - fx) * 14 * dt if kind == "in" else fx * 14 * dt  # 빠르게 돌며 등장/퇴장
+            ring = fx
+        pts = self._project(now, scatter)
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(Qt.NoPen)
@@ -94,11 +118,18 @@ class Orb(QWidget):
         glow.setColorAt(1, QColor(*rgb, 0))
         p.setBrush(glow)
         p.drawEllipse(center, RADIUS * self._scale * 1.6, RADIUS * self._scale * 1.6)
+        if ring is not None:  # 퍼져 나가는 고리 두 겹
+            p.setBrush(Qt.NoBrush)
+            for k, lag in enumerate((0, 0.25)):
+                r = min(max((ring - lag) / (1 - lag), 0), 1) if self._fx[0] == "in" else min(max(ring - lag, 0), 1)
+                p.setPen(QPen(QColor(*rgb, int(200 * (1 - r))), 2))
+                p.drawEllipse(center, 20 + r * 78, 20 + r * 78)
+            p.setPen(Qt.NoPen)
 
         for a, b in EDGES:
             (x1, y1, z1), (x2, y2, z2) = pts[a], pts[b]
             depth = min(max((z1 + z2) / 4 + 0.5, 0), 1)  # 뒤쪽 선은 흐리게
-            p.setPen(QPen(QColor(*rgb, int(25 + 95 * depth)), 1))
+            p.setPen(QPen(QColor(*rgb, int((25 + 95 * depth) * fade)), 1))
             p.drawLine(QPointF(x1, y1), QPointF(x2, y2))
 
         p.setPen(Qt.NoPen)
@@ -107,5 +138,5 @@ class Orb(QWidget):
             size = 1.6 + 2.4 * depth
             if self.state == "thinking":
                 size *= 1 + 0.5 * math.sin(now * 5 + i)
-            p.setBrush(QColor(*rgb, int(90 + 165 * depth)))
+            p.setBrush(QColor(*rgb, int((90 + 165 * depth) * fade)))
             p.drawEllipse(QPointF(x, y), size, size)

@@ -37,6 +37,7 @@ class Overlay(QWidget):
         )
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self._leaving = False
         self.is_shown = False  # 단축키 스레드가 읽는다
         self.on_chat = None  # assistant가 채팅 입력을 받을 콜백을 넣는다
 
@@ -103,23 +104,40 @@ class Overlay(QWidget):
         self.is_shown = False
         super().hideEvent(event)
 
-    def _toggle(self):
-        if self.isVisible():
-            self.chat.hide()
+    def _fade(self, start, end, ms, done=None):
+        self._anim = QPropertyAnimation(self, b"windowOpacity", self, duration=ms)
+        self._anim.setStartValue(start)
+        self._anim.setEndValue(end)
+        self._anim.setEasingCurve(QEasingCurve.OutCubic)
+        if done:
+            self._anim.finished.connect(done)
+        self._anim.start()
+
+    def _appear(self):
+        self.setWindowOpacity(0)
+        self.show()
+        self.orb.burst("in")
+        self._fade(0.0, 1.0, 700)
+
+    def _disappear(self):
+        def done():
             self.hide()
-        else:
-            self.setWindowOpacity(0)
-            self.show()
-            self.orb.set_state("thinking")  # 나타날 때 구체가 잠깐 빠르게 돈다
-            QTimer.singleShot(700, lambda: self.orb.set_state("idle"))
-            self._fade = QPropertyAnimation(self, b"windowOpacity", self, duration=600)
-            self._fade.setStartValue(0.0)
-            self._fade.setEndValue(1.0)
-            self._fade.setEasingCurve(QEasingCurve.OutCubic)
-            self._fade.start()
+            self.setWindowOpacity(1)
+            self._leaving = False
+
+        self._leaving = True
+        self.chat.hide()
+        self.orb.burst("out")
+        self._fade(1.0, 0.0, 800, done)
+
+    def _toggle(self):
+        if self._leaving:
+            return
+        self._disappear() if self.isVisible() else self._appear()
 
     def _open_chat(self):
-        self.show()
+        if not self.isVisible() and not self._leaving:
+            self._appear()
         self.chat.open_at_cursor()
 
     def _dock(self):

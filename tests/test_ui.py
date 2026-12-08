@@ -4,6 +4,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QPushButton  # noqa: E402
 
 from jarvis.ui.window import Overlay  # noqa: E402
@@ -42,10 +43,10 @@ def test_toggle_and_chat(overlay):
     sent = []
     overlay.on_chat = sent.append
     overlay.toggle()
-    QApplication.processEvents()
+    QTest.qWait(1000)  # 사라지는 연출이 끝나야 숨는다
     assert not overlay.is_shown
     overlay.open_chat()  # 숨긴 상태에서도 채팅을 열면 다시 나온다
-    QApplication.processEvents()
+    QTest.qWait(900)
     assert overlay.is_shown and overlay.chat.isVisible()
     overlay.chat.input.setText("메모장 열어줘")
     overlay.chat.input.returnPressed.emit()
