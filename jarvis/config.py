@@ -17,4 +17,5 @@ WHISPER_MODEL = os.getenv("JARVIS_WHISPER", "small")
 WHISPER_DEVICE = os.getenv("JARVIS_DEVICE", "cpu")  # GTX 960은 cpu가 안전, 시도하려면 cuda
 VOICE = os.getenv("JARVIS_VOICE", "ko-KR-SunHiNeural")
 NOTES_DIR = Path(os.getenv("JARVIS_NOTES", Path.home() / "Jarvis" / "notes"))
+VOICE_RATE = os.getenv("JARVIS_RATE", "+15%")  # 말하는 속도
 SAMPLE_RATE = 16000
