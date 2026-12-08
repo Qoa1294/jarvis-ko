@@ -220,5 +220,5 @@ class Overlay(QWidget):
 
     def contextMenuEvent(self, event):
         menu = QMenu(self)
-        menu.addAction("종료", QApplication.quit)
+        menu.addAction("종료", self._toggle)  # 프로그램은 살려 둔다: Ctrl+Alt로 다시 부를 수 있게
         menu.exec(event.globalPos())
