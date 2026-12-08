@@ -5,5 +5,8 @@ numpy
 keyboard
 edge-tts
 pygame
+pyautogui
+pyperclip
+pillow
 python-dotenv
 pytest

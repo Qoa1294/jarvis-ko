@@ -1,13 +1,19 @@
 import pytest
 
-from jarvis import tools
+from jarvis import config, tools
+from jarvis.tools import _common
 
 
 @pytest.fixture
 def launched(monkeypatch):
     calls = []
-    monkeypatch.setattr(tools, "_launch", calls.append)
+    monkeypatch.setattr(_common, "launch", calls.append)
     return calls
+
+
+def test_registry_has_every_tool_file():
+    assert {"open_app", "close_app", "screenshot", "click", "read_note", "save_note"} <= set(tools.TOOLS)
+    assert all(s["input_schema"]["type"] == "object" for s in tools.SCHEMAS)
 
 
 def test_alias_and_launch(launched):
@@ -30,3 +36,10 @@ def test_dangerous_needs_confirm(launched):
 def test_unknown_tool_and_bad_url():
     assert "알 수 없는" in tools.run("rm_rf", {}, lambda q: True)
     assert tools.run("open_url", {"url": "file:///etc/passwd"}, lambda q: True).startswith("실패")
+
+
+def test_notes_roundtrip_and_traversal(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "NOTES_DIR", tmp_path)
+    tools.run("save_note", {"name": "projects/a", "content": "안녕"}, lambda q: True)
+    assert tools.run("read_note", {"name": "projects/a"}, lambda q: True) == "안녕"
+    assert tools.run("read_note", {"name": "../../etc/passwd"}, lambda q: True).startswith("실패")

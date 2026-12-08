@@ -1,0 +1,36 @@
+"""화면 캡처와 좌표 변환. 모델이 보는 이미지는 축소본이라 클릭 좌표를 실제 화면 좌표로 환산한다."""
+import base64
+import ctypes
+import io
+import sys
+
+MAX_WIDTH = 1280
+_scale = 1.0  # 실제 화면 / 모델이 본 이미지
+
+
+def _dpi_aware():
+    if sys.platform == "win32":
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)
+        except Exception:
+            pass
+
+
+def capture():
+    """(PNG base64, 이미지 폭, 이미지 높이)"""
+    global _scale
+    _dpi_aware()
+    import pyautogui
+
+    img = pyautogui.screenshot()
+    _scale = max(1.0, img.width / MAX_WIDTH)
+    if _scale > 1.0:
+        img = img.resize((round(img.width / _scale), round(img.height / _scale)))
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return base64.standard_b64encode(buf.getvalue()).decode(), img.width, img.height
+
+
+def to_screen(x, y):
+    """모델이 본 이미지 좌표 -> 실제 화면 좌표"""
+    return round(x * _scale), round(y * _scale)
