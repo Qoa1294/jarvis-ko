@@ -12,3 +12,4 @@ pillow
 PySide6
 python-dotenv
 pytest
+uiautomation ; sys_platform == "win32"

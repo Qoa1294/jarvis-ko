@@ -79,3 +79,12 @@ def test_file_tools(tmp_path, monkeypatch):
     assert "덮어쓰지" in tools.run("write_file", {"path": "Docs/a.txt", "content": "x"}, yes)
     for bad in ("../x.txt", "/etc/passwd", ".env", ".ssh/id_rsa", "AppData/x"):
         assert tools.run("read_file", {"path": bad}, yes).startswith("실패"), bad
+
+
+def test_window_tools_registered_and_join_text():
+    from jarvis.tools import read_window
+    assert {"list_windows", "read_window"} <= set(tools.TOOLS)
+    assert read_window.join_text(["a", " a ", None, "b"]) == "a\nb"
+    assert read_window.join_text(["x" * 50], limit=10).startswith("x" * 10 + "\n…")
+    if __import__("sys").platform != "win32":
+        assert tools.run("list_windows", {}, lambda q: True).startswith("실패")
