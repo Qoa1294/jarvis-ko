@@ -110,6 +110,13 @@ class Orb(QWidget):
         p.setPen(Qt.NoPen)
 
         center = QPointF(SIZE / 2, SIZE / 2)
+        # 어떤 배경에서도 보이게 구 뒤에 어두운 바탕을 깐다
+        back = QRadialGradient(center, RADIUS * self._scale * 1.5)
+        back.setColorAt(0, QColor(8, 14, 30, 200))
+        back.setColorAt(0.7, QColor(8, 14, 30, 150))
+        back.setColorAt(1, QColor(8, 14, 30, 0))
+        p.setBrush(back)
+        p.drawEllipse(center, RADIUS * self._scale * 1.5, RADIUS * self._scale * 1.5)
         glow = QRadialGradient(center, RADIUS * self._scale * 1.6)
         glow.setColorAt(0, QColor(*rgb, 70))
         glow.setColorAt(1, QColor(*rgb, 0))
