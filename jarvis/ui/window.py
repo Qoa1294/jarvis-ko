@@ -77,7 +77,12 @@ class Overlay(QWidget):
         self._hide_timer = QTimer(self, singleShot=True)
         self._hide_timer.timeout.connect(self._hide_label)
         self._callback = None
+        self.activity = "생각하는 중"  # 지금 하는 일(assistant가 도구마다 바꾼다)
+        self._busy_n, self._busy_shown = 0, False
+        self._busy = QTimer(self, interval=450)
+        self._busy.timeout.connect(self._busy_tick)
         self.state_changed.connect(self.orb.set_state)
+        self.state_changed.connect(self._busy_follow)  # orb 상태가 바뀐 뒤에 읽어야 한다
         self.state_changed.connect(self._ink_follow)
         self.text_changed.connect(self._show_text)
         self.ask_shown.connect(self._show_ask)
@@ -215,7 +220,31 @@ class Overlay(QWidget):
         self.label.setFixedHeight(self.label.heightForWidth(width))
         self.label.show()
 
+    def _busy_follow(self, s):
+        """생각하거나 일하는 동안 '생각하는 중 ●○○'처럼 움직이는 글을 보여 지루하지 않게 한다."""
+        if s in ("thinking", "acting"):
+            if not self._busy.isActive():
+                self._busy_n = 0
+                self._busy.start()
+                self._busy_tick()
+        else:
+            self._busy.stop()
+            if self._busy_shown and not self.buttons.isVisible():
+                self.label.hide()
+                self._dock()
+            self._busy_shown = False
+
+    def _busy_tick(self):
+        if self.buttons.isVisible() or self.orb.state not in ("thinking", "acting"):
+            return
+        n = self._busy_n = self._busy_n % 3 + 1
+        self._hide_timer.stop()
+        self._set_label(f"{self.activity}  " + "●" * n + "○" * (3 - n))
+        self._busy_shown = True
+        self._dock()
+
     def _show_text(self, text):
+        self._busy_shown = False  # 진짜 자막이 busy 글을 대신한다
         self._set_label(text)
         self._dock()
         if not self.buttons.isVisible():  # 확인 중에는 자막을 유지

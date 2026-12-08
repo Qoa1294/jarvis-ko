@@ -155,3 +155,20 @@ def test_click_elsewhere_clears_ink(overlay, monkeypatch):
     monkeypatch.setattr(overlay.ink, "_clicked", lambda: True)
     QTest.qWait(800)
     assert not overlay.ink.isVisible()
+
+
+def test_busy_caption_animates_then_gives_way_to_reply(overlay):
+    overlay.activity = "파일 찾는 중"
+    overlay.state("acting")
+    QTest.qWait(30)
+    first = overlay.label.text()
+    assert overlay.label.isVisible() and "파일 찾는 중" in first
+    QTest.qWait(500)
+    assert overlay.label.text() != first  # 점이 움직인다
+    overlay.state("speaking")
+    QTest.qWait(30)
+    assert not overlay.label.isVisible()  # 생각이 끝나면 사라진다
+    overlay.text("안녕하세요")
+    overlay.state("idle")
+    QTest.qWait(30)
+    assert overlay.label.isVisible() and overlay.label.text() == "안녕하세요"  # 진짜 자막은 남는다
