@@ -1,22 +1,44 @@
-"""빛나는 구체. 상태마다 색과 움직임이 다르다."""
+"""파란 네트워크 구체: 점(노드)과 선으로 이어진 3D 구가 돈다. 상태마다 색과 움직임이 다르다."""
 import math
 import time
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
+from PySide6.QtCore import QPointF, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPen, QRadialGradient
 from PySide6.QtWidgets import QWidget
 
 from .. import meter
 
 COLORS = {
-    "idle": "#4aa3ff",       # 은은하게 숨쉬기
-    "listening": "#3b82f6",  # 목소리 크기에 따라 출렁
-    "thinking": "#a78bfa",   # 고리가 돈다
-    "speaking": "#34d399",   # 물결이 퍼진다
+    "idle": "#3b82f6",       # 천천히 돈다
+    "listening": "#60a5fa",  # 목소리 크기에 따라 부풀고 빨라진다
+    "thinking": "#a78bfa",   # 빠르게 돌며 노드가 깜빡인다
+    "speaking": "#22d3ee",   # 표면이 물결친다
     "acting": "#f59e0b",     # 화면 조작 중
 }
+SPEED = {"idle": 0.35, "listening": 0.6, "thinking": 1.8, "speaking": 0.8, "acting": 1.2}
 SIZE = 200
-BASE = 30
+RADIUS = 58
+N = 72
+TILT = 0.35
+
+
+def _fibonacci_sphere(n):
+    golden = math.pi * (3 - math.sqrt(5))
+    pts = []
+    for i in range(n):
+        y = 1 - 2 * (i + 0.5) / n
+        r = math.sqrt(1 - y * y)
+        pts.append((math.cos(i * golden) * r, y, math.sin(i * golden) * r))
+    return pts
+
+
+POINTS = _fibonacci_sphere(N)
+# 각 점을 가장 가까운 3개 이웃과 잇는다
+EDGES = sorted({
+    tuple(sorted((i, j)))
+    for i, p in enumerate(POINTS)
+    for j in sorted(range(N), key=lambda j: math.dist(p, POINTS[j]))[1:4]
+})
 
 
 class Orb(QWidget):
@@ -24,6 +46,9 @@ class Orb(QWidget):
         super().__init__()
         self.setFixedSize(SIZE, SIZE)
         self.state = "idle"
+        self._angle = 0.0
+        self._scale = 1.0
+        self._last = time.monotonic()
         timer = QTimer(self, interval=33)
         timer.timeout.connect(self.update)
         timer.start()
@@ -31,42 +56,56 @@ class Orb(QWidget):
     def set_state(self, state):
         self.state = state
 
-    def _radius(self, t):
-        s = self.state
-        if s == "listening":
-            return BASE + 4 + min(meter.level * 300, 22)
-        amp, speed = {"idle": (2, 1.5), "thinking": (1, 3), "speaking": (5, 8), "acting": (2, 5)}[s]
-        return BASE + amp * math.sin(t * speed)
+    def _project(self, now):
+        """각 점을 회전·변형해 화면 좌표와 깊이(z)로 바꾼다."""
+        ca, sa = math.cos(self._angle), math.sin(self._angle)
+        ct, st = math.cos(TILT), math.sin(TILT)
+        out = []
+        for i, (x, y, z) in enumerate(POINTS):
+            w = 1 + 0.04 * math.sin(now * 1.2 + i)  # 살짝 일렁임
+            if self.state == "speaking":
+                w += 0.10 * math.sin(now * 7 + y * 5)  # 위아래로 물결
+            x, y, z = x * w, y * w, z * w
+            x, z = x * ca + z * sa, -x * sa + z * ca
+            y, z = y * ct - z * st, y * st + z * ct
+            k = RADIUS * self._scale * (1 + 0.15 * z)  # 가까운 쪽이 조금 더 크게
+            out.append((SIZE / 2 + x * k, SIZE / 2 + y * k, z))
+        return out
 
     def paintEvent(self, _):
-        t = time.monotonic()
-        r = self._radius(t)
+        now = time.monotonic()
+        dt = min(now - self._last, 0.1)
+        self._last = now
+        listening = self.state == "listening"
+        self._angle += (SPEED[self.state] + (meter.level * 8 if listening else 0)) * dt
+        target = 1 + (min(meter.level * 4, 0.35) if listening else 0)
+        self._scale += (target - self._scale) * min(dt * 10, 1)
+
         color = QColor(COLORS[self.state])
-        c = QPointF(SIZE / 2, SIZE / 2)
+        rgb = (color.red(), color.green(), color.blue())
+        pts = self._project(now)
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(Qt.NoPen)
 
-        glow = QRadialGradient(c, r * 1.7)
-        for pos, alpha in ((0, 190), (0.5, 80), (1, 0)):
-            glow.setColorAt(pos, QColor(color.red(), color.green(), color.blue(), alpha))
+        center = QPointF(SIZE / 2, SIZE / 2)
+        glow = QRadialGradient(center, RADIUS * self._scale * 1.6)
+        glow.setColorAt(0, QColor(*rgb, 70))
+        glow.setColorAt(1, QColor(*rgb, 0))
         p.setBrush(glow)
-        p.drawEllipse(c, r * 1.7, r * 1.7)
+        p.drawEllipse(center, RADIUS * self._scale * 1.6, RADIUS * self._scale * 1.6)
 
-        core = QRadialGradient(c - QPointF(r * 0.3, r * 0.3), r * 1.3)
-        core.setColorAt(0, color.lighter(170))
-        core.setColorAt(1, color)
-        p.setBrush(core)
-        p.drawEllipse(c, r, r)
+        for a, b in EDGES:
+            (x1, y1, z1), (x2, y2, z2) = pts[a], pts[b]
+            depth = min(max((z1 + z2) / 4 + 0.5, 0), 1)  # 뒤쪽 선은 흐리게
+            p.setPen(QPen(QColor(*rgb, int(25 + 95 * depth)), 1))
+            p.drawLine(QPointF(x1, y1), QPointF(x2, y2))
 
-        p.setBrush(Qt.NoBrush)
-        if self.state == "thinking":
-            p.setPen(QPen(color.lighter(150), 3, Qt.SolidLine, Qt.RoundCap))
-            ring = r + 10
-            p.drawArc(QRectF(c.x() - ring, c.y() - ring, 2 * ring, 2 * ring), int(-t * 220 * 16), 100 * 16)
-        elif self.state == "speaking":
-            for k in range(2):
-                phase = (t * 0.9 + k * 0.5) % 1
-                ring = r + phase * 28
-                p.setPen(QPen(QColor(color.red(), color.green(), color.blue(), int((1 - phase) * 150)), 2))
-                p.drawEllipse(c, ring, ring)
+        p.setPen(Qt.NoPen)
+        for i, (x, y, z) in enumerate(pts):
+            depth = min(max((z + 1) / 2, 0), 1)  # 일렁임으로 범위를 넘을 수 있어 제한
+            size = 1.6 + 2.4 * depth
+            if self.state == "thinking":
+                size *= 1 + 0.5 * math.sin(now * 5 + i)
+            p.setBrush(QColor(*rgb, int(90 + 165 * depth)))
+            p.drawEllipse(QPointF(x, y), size, size)
