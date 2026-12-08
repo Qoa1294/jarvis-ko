@@ -21,6 +21,7 @@ SCHEMAS = [
 ]
 
 
+preapproved = set()  # 사용자가 말로 미리 허락한 위험 도구(이번 요청 동안만). assistant가 채우고 비운다
 on_run = None  # 도구를 실행하기 직전에 부르는 콜백(UI 상태 표시용)
 
 
@@ -30,7 +31,7 @@ def run(name, args, confirm):
     if mod is None:
         return f"알 수 없는 도구: {name}"
     try:
-        if mod.DANGEROUS and not confirm(f"{mod.DESCRIPTION}. {', '.join(str(v)[:60] for v in args.values())}. 진행할까요?"):
+        if mod.DANGEROUS and name not in preapproved and not confirm(f"{mod.DESCRIPTION}. {', '.join(str(v)[:60] for v in args.values())}. 진행할까요?"):
             return "사용자가 취소함"
         if on_run:
             on_run(name)

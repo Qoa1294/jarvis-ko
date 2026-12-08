@@ -132,3 +132,16 @@ def test_wake_segmenter():
     assert all(s.feed(loud) is None for _ in range(30))
     out = [a for a in (s.feed(quiet) for _ in range(40)) if a is not None]
     assert len(out) == 1 and len(out[0]) > 30 * BLOCK
+
+
+def test_preapproved_skips_confirm():
+    from jarvis import tools
+    asked = []
+    from unittest import mock
+    with mock.patch("jarvis.tools._common.launch") as launch:
+        tools.run("shutdown_pc", {}, lambda q: asked.append(q) or False)
+        assert asked and not launch.called  # 허락 없으면 묻고, 거절하면 실행 안 함
+        tools.preapproved.add("shutdown_pc")
+        out = tools.run("shutdown_pc", {}, lambda q: asked.append("x") or False)
+        tools.preapproved.clear()
+    assert "/f" in launch.call_args[0][0] and len(asked) == 1 and "강제" in out

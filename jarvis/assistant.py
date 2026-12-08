@@ -12,6 +12,7 @@ from .audio import record_while_pressed
 from .config import PROVIDER, WAKE
 from .hotkeys import talk
 from .stt import load, transcribe
+from .tools import shutdown_pc
 from .tts import say, stop as stop_speaking
 
 PHRASES = {
@@ -133,12 +134,16 @@ def run(ui):
             except Exception as e:
                 print(f"(동그라미 영역 캡처 실패: {e})")
         t1 = time.perf_counter()
+        if shutdown_pc.AUTH.replace(" ", "") in text.replace(" ", ""):  # 내가 직접 한 말에서만. 웹페이지 등 다른 글로는 켜지지 않는다
+            tools.preapproved.add("shutdown_pc")
         try:
             answer = brain.ask(text, images)
             print(f"(생각 {time.perf_counter() - t1:.1f}초)")
         except Exception as e:  # API 오류로 프로그램이 죽지 않게
             print(f"오류: {e}")
             answer = "죄송해요, 오류가 났어요."
+        finally:
+            tools.preapproved.clear()
         if epoch[0] != mine:  # 생각하는 사이 껐다면 답을 버린다
             continue
         if kind == "voice":

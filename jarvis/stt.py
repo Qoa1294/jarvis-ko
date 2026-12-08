@@ -15,10 +15,10 @@ def load():
         _model = WhisperModel(WHISPER_MODEL, device=WHISPER_DEVICE, compute_type="int8")
 
 
-def transcribe(audio):
+def transcribe(audio, beam=1):
     if len(audio) < SAMPLE_RATE * 0.3:  # 너무 짧은 녹음은 무시
         return ""
     load()
     with _lock:
-        segments, _ = _model.transcribe(audio, language="ko", vad_filter=True, beam_size=1)
+        segments, _ = _model.transcribe(audio, language="ko", vad_filter=True, beam_size=beam)
         return " ".join(s.text.strip() for s in segments).strip()
