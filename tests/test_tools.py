@@ -65,4 +65,4 @@ def test_confirm_buttons_only():
 
         def close_ask(self): pass
 
-    assert assistant.confirm(UI(), "지울까요?", by_voice=False) is False
+    assert assistant.confirm(UI(), "지울까요?", False, []) is False

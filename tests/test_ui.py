@@ -79,3 +79,14 @@ def test_drag_moves_and_sticks(overlay, tmp_path):
     overlay.text("자막이 생겨도 구체는 끈 자리에 그대로")
     QApplication.processEvents()
     assert overlay.y() == moved.y() and overlay.x() + overlay.width() == right
+
+
+def test_toggle_calls_start_stop(overlay):
+    calls = []
+    overlay.on_start = lambda: calls.append("start")
+    overlay.on_stop = lambda: calls.append("stop")
+    overlay.toggle()
+    QTest.qWait(1000)
+    overlay.toggle()
+    QTest.qWait(300)
+    assert calls == ["stop", "start"]

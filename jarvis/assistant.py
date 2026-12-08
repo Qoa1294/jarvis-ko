@@ -12,7 +12,9 @@ from .audio import record_while_pressed
 from .config import PROVIDER
 from .hotkeys import talk
 from .stt import load, transcribe
-from .tts import say
+from .tts import say, stop as stop_speaking
+
+GREETING = "연결되었습니다. 안녕하세요."
 
 
 def _say(ui, text):
@@ -28,7 +30,7 @@ def _listen(ui, inbox):
         inbox.put(("voice", audio))
 
 
-def confirm(ui, question, by_voice):
+def confirm(ui, question, by_voice, pending):
     """위험한 명령 확인. 허락/거절 버튼만 받는다(말로 한 대답은 오해할 수 있어 쓰지 않음). 60초 안에 안 누르면 취소."""
     result = {}
     done = threading.Event()
@@ -37,12 +39,14 @@ def confirm(ui, question, by_voice):
         result.setdefault("v", value)
         done.set()
 
+    pending.append(answer)  # 자비스를 끄면 대기 중인 확인은 거절로 처리된다
     ui.ask(question, answer)
     if by_voice:  # 채팅으로 물었으면 글자(버튼 위 자막)로만 묻는다
         ui.state("speaking")
         say(question)
     ui.state("idle")
     done.wait(60)
+    pending.remove(answer)
     ui.close_ask()
     return result.get("v", False)
 
@@ -57,23 +61,42 @@ def run(ui):
     print(f"두뇌: {PROVIDER}")
     inbox = queue.Queue()
     mode = {"voice": True}
-    brain = Brain(lambda q: confirm(ui, q, mode["voice"]))
+    epoch = [0]  # 끌 때마다 올라간다: 그 전에 시작한 일의 결과는 버린다
+    pending = []
+
+    def switch_off():
+        """Ctrl+Alt로 자비스를 끌 때: 말·생각·확인창을 모두 멈추고 쌓인 입력을 비운다."""
+        epoch[0] += 1
+        stop_speaking()
+        for answer in list(pending):
+            answer(False)
+        while not inbox.empty():
+            inbox.get_nowait()
+        ui.close_ask()
+        ui.state("idle")
+
+    def switch_on():
+        threading.Thread(target=_say, args=(ui, GREETING), daemon=True).start()
+
+    brain = Brain(lambda q: confirm(ui, q, mode["voice"], pending))
     load()
     tools.on_run = lambda name: ui.state("acting")
     ui.on_chat = lambda text: inbox.put(("text", text))
+    ui.on_stop, ui.on_start = switch_off, switch_on
     threading.Thread(target=_listen, args=(ui, inbox), daemon=True).start()
     if ui.is_shown:
-        _say(ui, "연결되었습니다. 안녕하세요.")
+        _say(ui, GREETING)
     else:  # 숨긴 채 시작(컴퓨터 켤 때)이면 조용히 기다린다
         print("준비됨 (숨김). Ctrl+Alt로 꺼내세요.")
         ui.state("idle")
     while True:
         kind, payload = inbox.get()
+        mine = epoch[0]
         ui.state("thinking")
         if kind == "voice":
             t0 = time.perf_counter()
             text = transcribe(payload)
-            if not text:
+            if not text or epoch[0] != mine:
                 ui.state("idle")
                 continue
             print(f"나: {text}  (인식 {time.perf_counter() - t0:.1f}초)")
@@ -89,6 +112,8 @@ def run(ui):
         except Exception as e:  # API 오류로 프로그램이 죽지 않게
             print(f"오류: {e}")
             answer = "죄송해요, 오류가 났어요."
+        if epoch[0] != mine:  # 생각하는 사이 껐다면 답을 버린다
+            continue
         if kind == "voice":
             _say(ui, answer)
         else:  # 채팅으로 물으면 글자로만 답하고 말하지 않는다

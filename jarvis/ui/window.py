@@ -41,6 +41,7 @@ class Overlay(QWidget):
         self._leaving = False
         self.is_shown = False  # 단축키 스레드가 읽는다
         self.on_chat = None  # assistant가 채팅 입력을 받을 콜백을 넣는다
+        self.on_start = self.on_stop = None  # 나타남/사라짐 시작 때 부른다(자비스 켜기/끄기)
 
         self.orb = Orb()
         self.label = QLabel(wordWrap=True)
@@ -117,6 +118,8 @@ class Overlay(QWidget):
     def _appear(self):
         self.orb.play("in")
         self.show()
+        if self.on_start:
+            self.on_start()
 
     def _disappear(self):
         def done():
@@ -124,6 +127,8 @@ class Overlay(QWidget):
             self._leaving = False
 
         self._leaving = True
+        if self.on_stop:
+            self.on_stop()
         self.chat.hide()
         self.orb.play("out", done)
 
