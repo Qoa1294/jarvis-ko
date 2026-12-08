@@ -7,16 +7,15 @@ import sys
 
 from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QColor, QCursor
-from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsDropShadowEffect, QHBoxLayout,
                                QLineEdit, QVBoxLayout, QWidget)
 
 STYLE = """
 #bar { background: rgba(10, 18, 42, 240); border: 2px solid #3b82f6; border-radius: 6px; }
-QLabel { color: #3b82f6; font-size: 11px; }
 QLineEdit { background: transparent; color: #bfdbfe; border: none; font-size: 13px;
             font-family: Consolas, 'Malgun Gothic', monospace; selection-background-color: #1d4ed8; }
 """
-WIDTH = 300
+WIDTH = 230
 MARGIN = 10  # 창 가장자리의 투명 여백(빛 번짐용). 막대 모서리를 커서에 맞추려고 뺀다
 OFFSET = 2  # 커서에 거의 붙인다
 
@@ -39,7 +38,6 @@ class ChatWindow(QWidget):
         self.input.returnPressed.connect(self._send)
         row = QHBoxLayout(bar)
         row.setContentsMargins(10, 3, 10, 3)
-        row.addWidget(QLabel("◉"))
         row.addWidget(self.input)
         col = QVBoxLayout(self)
         col.setContentsMargins(MARGIN, MARGIN, MARGIN, MARGIN)  # 빛 번짐이 잘리지 않게 여백

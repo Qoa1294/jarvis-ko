@@ -3,7 +3,7 @@ import math
 import time
 
 from PySide6.QtCore import QPointF, Qt, QTimer
-from PySide6.QtGui import QColor, QPainter, QPen, QRadialGradient
+from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen, QRadialGradient
 from PySide6.QtWidgets import QWidget
 
 from .. import meter
@@ -105,13 +105,12 @@ class Orb(QWidget):
         color = QColor(COLORS[self.state])
         rgb = (color.red(), color.green(), color.blue())
         fx = self._fx_progress(now)
-        scatter, fade, ring = 0.0, 1.0, None
+        scatter, fade = 0.0, 1.0
         if fx is not None:
             kind = self._fx[0]
             q = fx if kind == "out" else 1 - fx  # in은 흩어진 상태에서 모인다
             scatter, fade = q * q * 1.2, 1 - q * (0.5 if kind == "out" else 0.9)
             self._angle += (1 - fx) * 14 * dt if kind == "in" else fx * 14 * dt  # 빠르게 돌며 등장/퇴장
-            ring = fx
         pts = self._project(now, scatter)
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
@@ -119,24 +118,30 @@ class Orb(QWidget):
 
         center = QPointF(SIZE / 2, SIZE / 2)
         glow = QRadialGradient(center, RADIUS * self._scale * 1.6)
-        glow.setColorAt(0, QColor(*rgb, 70))
+        glow.setColorAt(0, QColor(*rgb, 70 + (int(140 * math.sin(math.pi * fx)) if fx is not None else 0)))  # 연출 중간에 핵이 번쩍
         glow.setColorAt(1, QColor(*rgb, 0))
         p.setBrush(glow)
         p.drawEllipse(center, RADIUS * self._scale * 1.6, RADIUS * self._scale * 1.6)
-        if ring is not None:  # 퍼져 나가는 고리 두 겹
-            p.setBrush(Qt.NoBrush)
-            for k, lag in enumerate((0, 0.25)):
-                r = min(max((ring - lag) / (1 - lag), 0), 1) if self._fx[0] == "in" else min(max(ring - lag, 0), 1)
-                p.setPen(QPen(QColor(*rgb, int(200 * (1 - r))), 2))
-                p.drawEllipse(center, 20 + r * 78, 20 + r * 78)
+        sweep_y = None
+        if fx is not None:  # 빛줄기가 위→아래(등장) / 아래→위(퇴장)로 훑고 지나간다
+            r = RADIUS * 1.15
+            sweep_y = SIZE / 2 + (-r + 2 * r * fx if self._fx[0] == "in" else r - 2 * r * fx)
+            half = math.sqrt(max(r * r - (sweep_y - SIZE / 2) ** 2, 0))
+            beam = QLinearGradient(SIZE / 2 - half, 0, SIZE / 2 + half, 0)
+            beam.setColorAt(0, QColor(191, 219, 254, 0))
+            beam.setColorAt(0.5, QColor(224, 242, 254, 230))
+            beam.setColorAt(1, QColor(191, 219, 254, 0))
+            p.setPen(QPen(QBrush(beam), 2))
+            p.drawLine(QPointF(SIZE / 2 - half, sweep_y), QPointF(SIZE / 2 + half, sweep_y))
             p.setPen(Qt.NoPen)
 
         for a, b in EDGES:
             (x1, y1, z1), (x2, y2, z2) = pts[a], pts[b]
             depth = min(max((z1 + z2) / 4 + 0.5, 0), 1)  # 뒤쪽 선은 흐리게
             keep = 1.0  # 사라질 때 선마다 제각각 끊어져 가운데로 오그라들며 흩어진다
-            if fx is not None and self._fx[0] == "out":
-                keep = min(max(1 - (fx - 0.5 * _rand(a, b)) * 3, 0), 1)
+            if fx is not None:
+                t = fx - 0.5 * _rand(a, b)
+                keep = min(max(1 - t * 3, 0), 1) if self._fx[0] == "out" else min(max(t * 3 - 0.3, 0), 1)
             if keep <= 0:
                 continue
             mx, my = (x1 + x2) / 2, (y1 + y2) / 2
@@ -150,5 +155,10 @@ class Orb(QWidget):
             size = 1.6 + 2.4 * depth
             if self.state == "thinking":
                 size *= 1 + 0.5 * math.sin(now * 5 + i)
-            p.setBrush(QColor(*rgb, int((90 + 165 * depth) * fade)))
+            c = QColor(*rgb, int((90 + 165 * depth) * fade))
+            if sweep_y is not None and abs(y - sweep_y) < 16:  # 빛줄기가 지나는 점은 하얗게 번쩍
+                hit = 1 - abs(y - sweep_y) / 16
+                c = QColor(int(rgb[0] + (235 - rgb[0]) * hit), int(rgb[1] + (245 - rgb[1]) * hit), 255, 255)
+                size *= 1 + 1.2 * hit
+            p.setBrush(c)
             p.drawEllipse(QPointF(x, y), size, size)
