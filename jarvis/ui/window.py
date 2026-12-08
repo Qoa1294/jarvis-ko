@@ -64,6 +64,9 @@ class Overlay(QWidget):
         self.chat = ChatWindow()
         self.chat.submitted.connect(lambda t: self.on_chat and self.on_chat(t))
 
+        self._bg_timer = QTimer(self, interval=500)
+        self._bg_timer.timeout.connect(self._sample_bg)
+        self._bg_timer.start()
         self._hide_timer = QTimer(self, singleShot=True)
         self._hide_timer.timeout.connect(self._hide_label)
         self._callback = None
@@ -138,6 +141,19 @@ class Overlay(QWidget):
         if not self.isVisible() and not self._leaving:
             self._appear()
         self.chat.open_at_cursor()
+
+    def _sample_bg(self):
+        """창 왼쪽 옆 띠의 평균색을 읽는다. 구 바로 뒤를 읽으면 자기 빛을 읽게 되므로 비켜서 읽는다."""
+        if not self.isVisible():
+            return
+        screen = self.screen()
+        g = self.geometry()
+        left = max(g.left() - 60, screen.geometry().left())
+        pix = screen.grabWindow(0, left, g.top(), max(g.left() - left, 1), self.orb.height())
+        if pix.isNull():
+            return
+        c = pix.toImage().scaled(1, 1, Qt.IgnoreAspectRatio, Qt.SmoothTransformation).pixelColor(0, 0)
+        self.orb.bg = (c.red(), c.green(), c.blue())
 
     def _dock(self):
         """오른쪽 위 구석에 붙인다. 내용 크기가 바뀔 때마다 다시 호출."""

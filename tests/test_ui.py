@@ -52,3 +52,11 @@ def test_toggle_and_chat(overlay):
     overlay.chat.input.returnPressed.emit()
     assert sent == ["메모장 열어줘"]
     assert not overlay.chat.isVisible()  # 보내면 입력창은 닫힌다
+
+
+def test_orb_color_adapts_to_background():
+    from jarvis.ui.orb import pick
+    blue = (59, 130, 246)
+    assert pick(blue, (40, 90, 220)) != blue  # 파란 창 위에서는 다른 색
+    assert pick(blue, (255, 255, 255)) == blue  # 흰 배경
+    assert pick(blue, (30, 30, 30)) == blue  # 어두운 배경

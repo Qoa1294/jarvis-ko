@@ -16,6 +16,19 @@ COLORS = {
     "acting": "#f59e0b",     # 화면 조작 중
 }
 
+# 배경과 색이 비슷해 안 보일 때 대신 쓰는 색 (밝은 것부터)
+FALLBACKS = [(224, 242, 254), (103, 232, 249), (251, 191, 36), (30, 58, 138)]
+MIN_CONTRAST = 130  # RGB 거리. 이보다 가까우면 색을 바꾼다
+
+
+def pick(rgb, bg):
+    """배경(bg)에서 잘 보이는 색을 고른다. 이미 잘 보이면 rgb 그대로."""
+    def dist(c):
+        return math.dist(c, bg)
+
+    return rgb if dist(rgb) >= MIN_CONTRAST else max(FALLBACKS, key=dist)
+
+
 SPEED = {"idle": 0.35, "listening": 0.6, "thinking": 1.8, "speaking": 0.8, "acting": 1.2}
 SIZE = 200
 RADIUS = 58
@@ -50,6 +63,8 @@ class Orb(QWidget):
         self._angle = 0.0
         self.leaving = False  # 사라지는 중이면 구가 오므라든다
         self._scale = 1.0
+        self.bg = None  # 구 주변 화면의 평균색(r, g, b). 창이 넣어 준다
+        self._rgb = None  # 지금 보이는 색. 목표색으로 서서히 바뀐다
         self._last = time.monotonic()
         timer = QTimer(self, interval=33)
         timer.timeout.connect(self.update)
@@ -85,6 +100,10 @@ class Orb(QWidget):
 
         color = QColor(COLORS[self.state])
         rgb = (color.red(), color.green(), color.blue())
+        if self.bg:
+            rgb = pick(rgb, self.bg)
+        self._rgb = rgb if self._rgb is None else tuple(c + (t - c) * min(dt * 6, 1) for c, t in zip(self._rgb, rgb))
+        rgb = tuple(int(c) for c in self._rgb)
         pts = self._project(now)
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
