@@ -9,7 +9,7 @@ import time
 
 from . import tools
 from .audio import record_while_pressed
-from .config import HOTKEY, PROVIDER
+from .config import PROVIDER
 from .hotkeys import talk
 from .stt import load, transcribe
 from .tts import say

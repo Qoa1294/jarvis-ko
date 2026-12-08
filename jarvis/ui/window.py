@@ -2,7 +2,7 @@
 
 assistant와 단축키는 다른 스레드에서 부르므로, 공개 메서드는 시그널로 GUI 스레드에 넘긴다.
 """
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QPoint, QSettings, Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMenu, QPushButton, QVBoxLayout, QWidget
 
 from .chat import ChatWindow
@@ -78,6 +78,8 @@ class Overlay(QWidget):
         self.toggled.connect(self._toggle)
         self.chat_requested.connect(self._open_chat)
         self.chat_replied.connect(self._show_text)  # 채팅 답은 말 없이 자막으로
+        self._anchor = self._load_anchor()  # 창의 오른쪽 위 모서리. 끌어서 옮기면 바뀐다
+        self._drag = None
         self._dock()
 
     # --- 다른 스레드에서 부르는 인터페이스 ---
@@ -148,11 +150,34 @@ class Overlay(QWidget):
         c = pix.toImage().scaled(1, 1, Qt.IgnoreAspectRatio, Qt.SmoothTransformation).pixelColor(0, 0)
         self.orb.bg = (c.red(), c.green(), c.blue())
 
-    def _dock(self):
-        """오른쪽 위 구석에 붙인다. 내용 크기가 바뀔 때마다 다시 호출."""
-        self.adjustSize()
+    def _default_anchor(self):
         area = QApplication.primaryScreen().availableGeometry()
-        self.move(area.right() - self.width() - MARGIN, area.top() + MARGIN)
+        return QPoint(area.right() - MARGIN, area.top() + MARGIN)
+
+    def _load_anchor(self):
+        """저장된 위치. 모니터가 바뀌어 화면 밖이면 오른쪽 위로 되돌린다."""
+        pos = QSettings("jarvis-ko", "jarvis").value("anchor")
+        screen = QApplication.screenAt(pos) if isinstance(pos, QPoint) else None
+        return pos if screen else self._default_anchor()
+
+    def _dock(self):
+        """저장된 위치(기본: 오른쪽 위)에 붙인다. 오른쪽 위를 고정해 자막이 생겨도 구체는 안 움직인다."""
+        self.adjustSize()
+        self.move(self._anchor.x() - self.width(), self._anchor.y())
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self._drag = event.globalPosition().toPoint() - self.pos()
+
+    def mouseMoveEvent(self, event):
+        if self._drag is not None:
+            self.move(event.globalPosition().toPoint() - self._drag)
+
+    def mouseReleaseEvent(self, event):
+        if self._drag is not None:
+            self._drag = None
+            self._anchor = QPoint(self.x() + self.width(), self.y())
+            QSettings("jarvis-ko", "jarvis").setValue("anchor", self._anchor)
 
     def _set_label(self, text):
         # 줄바꿈되는 라벨은 너비를 정해 줘야 높이가 맞게 계산된다

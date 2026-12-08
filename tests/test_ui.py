@@ -63,3 +63,19 @@ def test_orb_color_adapts_to_background():
     assert pick(blue, (40, 90, 220)) != blue  # 파란 창 위에서는 다른 색
     assert pick(blue, (255, 255, 255)) == blue  # 흰 배경
     assert pick(blue, (30, 30, 30)) == blue  # 어두운 배경
+
+
+def test_drag_moves_and_sticks(overlay, tmp_path):
+    from PySide6.QtCore import QPoint, QSettings, Qt
+    from PySide6.QtTest import QTest
+    QSettings.setPath(QSettings.NativeFormat, QSettings.UserScope, str(tmp_path))
+    start = overlay.pos()
+    QTest.mousePress(overlay, Qt.LeftButton, pos=QPoint(100, 100))
+    QTest.mouseMove(overlay, QPoint(60, 140))
+    QTest.mouseRelease(overlay, Qt.LeftButton, pos=QPoint(60, 140))
+    moved = overlay.pos()
+    assert moved != start
+    right = overlay.x() + overlay.width()
+    overlay.text("자막이 생겨도 구체는 끈 자리에 그대로")
+    QApplication.processEvents()
+    assert overlay.y() == moved.y() and overlay.x() + overlay.width() == right

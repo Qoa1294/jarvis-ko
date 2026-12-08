@@ -2,28 +2,25 @@
 
 - Ctrl+Alt (둘만 눌렀다 떼기): 자비스 보이기/숨기기
 - Ctrl+E 또는 Alt+E: 채팅창 열기
-- 2 (누르고 있기): 음성 입력. 자비스가 나와 있고 채팅 입력 중이 아닐 때만 가로챈다
+- Ctrl+Shift (둘만 누르고 있기): 음성 입력. 자비스가 나와 있고 채팅 입력 중이 아닐 때만. 키를 가로채지 않는다
 """
 import threading
-
-from .config import HOTKEY
 
 talk = threading.Event()  # 음성 키를 누르고 있는 동안 켜진다
 
 
 class ChordToggle:
-    """Ctrl+Alt만 눌렀다 뗐을 때 한 번 True. 다른 키가 섞인 단축키(Ctrl+Alt+Del 등)는 무시."""
+    """modifier 두 개(기본 Ctrl+Alt)만 눌렀다 뗐을 때 한 번 True. 다른 키가 섞인 단축키(Ctrl+Alt+Del 등)는 무시."""
 
-    FULL = {"ctrl", "alt"}
-
-    def __init__(self):
+    def __init__(self, full=("ctrl", "alt")):
+        self.FULL = set(full)
         self.down = set()
         self.full = False
         self.dirty = False
 
     def feed(self, name, is_down):
         name = (name or "").lower()
-        mod = "ctrl" if "ctrl" in name else "alt" if "alt" in name else None
+        mod = next((m for m in self.FULL if m in name), None)
         if mod is None:
             if is_down and self.down:
                 self.dirty = True
@@ -38,15 +35,28 @@ class ChordToggle:
             self.full = self.dirty = False
         return fire
 
+    @property
+    def held(self):
+        """두 키를 (다른 키 없이) 누르고 있는 동안 True."""
+        return self.down == self.FULL and not self.dirty
+
 
 def start(overlay):
     import keyboard
 
     chord = ChordToggle()
+    mic = ChordToggle(("ctrl", "shift"))
 
     def on_any(e):
-        if chord.feed(e.name, e.event_type == "down"):
+        down = e.event_type == "down"
+        if chord.feed(e.name, down):
             overlay.toggle()
+        mic.feed(e.name, down)
+        # 숨긴 상태에서도, 채팅 입력 중에도 녹음하지 않는다. 떼면 녹음이 멈춘다
+        if mic.held and overlay.is_shown and not overlay.chat.active:
+            talk.set()
+        else:
+            talk.clear()
 
     def on_e(e):
         if e.event_type == "down" and (keyboard.is_pressed("ctrl") or keyboard.is_pressed("alt")):
@@ -54,16 +64,5 @@ def start(overlay):
             return False  # e가 원래 앱에 입력되지 않게
         return True
 
-    def on_talk(e):
-        if e.event_type == "up":
-            ours = talk.is_set()
-            talk.clear()  # 숨긴 상태에서 떼더라도 녹음이 멈추게 항상 끈다
-            return not ours
-        if overlay.is_shown and not overlay.chat.active:
-            talk.set()
-            return False
-        return True
-
     keyboard.hook(on_any)
     keyboard.hook_key("e", on_e, suppress=True)
-    keyboard.hook_key(HOTKEY, on_talk, suppress=True)

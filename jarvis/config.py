@@ -5,7 +5,6 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-HOTKEY = os.getenv("JARVIS_HOTKEY", "2")  # 자비스가 나와 있을 때 누르고 있는 동안 녹음
 MODEL = os.getenv("JARVIS_MODEL", "claude-sonnet-5-5")
 GEMINI_MODEL = os.getenv("JARVIS_GEMINI_MODEL", "gemini-3.5-flash-lite")
 # 구글 키만 있으면 gemini, 아니면 claude. JARVIS_PROVIDER로 직접 지정 가능
