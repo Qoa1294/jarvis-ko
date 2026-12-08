@@ -81,6 +81,7 @@ def run(ui):
     brain = Brain(lambda q: confirm(ui, q, mode["voice"], pending))
     load()
     tools.on_run = lambda name: ui.state("acting")
+    tools._screen.pointer = ui.point
     ui.on_chat = lambda text: inbox.put(("text", text))
     ui.on_stop, ui.on_start = switch_off, switch_on
     threading.Thread(target=_listen, args=(ui, inbox), daemon=True).start()

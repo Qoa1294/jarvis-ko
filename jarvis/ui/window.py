@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMenu, QPushBut
 
 from .chat import ChatWindow
 from .orb import Orb
+from .pointer import Pointer
 
 LABEL_STYLE = (
     "background: rgba(20, 24, 36, 215); color: white; border-radius: 12px;"
@@ -29,6 +30,7 @@ class Overlay(QWidget):
     toggled = Signal()
     chat_requested = Signal()
     chat_replied = Signal(str)
+    point_requested = Signal(int, int, str)
 
     def __init__(self):
         super().__init__()
@@ -63,6 +65,7 @@ class Overlay(QWidget):
         col.addWidget(self.label, alignment=Qt.AlignRight)
         col.addWidget(self.buttons, alignment=Qt.AlignRight)
 
+        self.pointer = Pointer()
         self.chat = ChatWindow()
         self.chat.submitted.connect(lambda t: self.on_chat and self.on_chat(t))
 
@@ -78,6 +81,7 @@ class Overlay(QWidget):
         self.ask_hidden.connect(self._hide_ask)
         self.toggled.connect(self._toggle)
         self.chat_requested.connect(self._open_chat)
+        self.point_requested.connect(self.pointer.point)
         self.chat_replied.connect(self._show_text)  # 채팅 답은 말 없이 자막으로
         self._anchor = self._load_anchor()  # 창의 오른쪽 위 모서리. 끌어서 옮기면 바뀐다
         self._drag = None
@@ -102,6 +106,9 @@ class Overlay(QWidget):
 
     def chat_reply(self, text):
         self.chat_replied.emit(text)
+
+    def point(self, x, y, label=""):
+        self.point_requested.emit(x, y, label)
 
     def open_chat(self):
         self.chat_requested.emit()

@@ -90,3 +90,16 @@ def test_toggle_calls_start_stop(overlay):
     overlay.toggle()
     QTest.qWait(300)
     assert calls == ["stop", "start"]
+
+
+def test_pointer_shows_and_tool_calls_it(overlay):
+    from jarvis import tools
+    from jarvis.tools import _screen
+    _screen.pointer = overlay.point
+    assert "가리킴" in tools.run("point_at", {"x": 100, "y": 80, "label": "여기를 누르세요"}, lambda q: True)
+    QTest.qWait(50)
+    assert overlay.pointer.isVisible()
+    overlay.pointer.grab()  # 그리기에서 예외가 없어야 한다
+    g = overlay.pointer.geometry()
+    assert g.contains(100, 80)  # 가리킨 점이 표시 창 안에 있다 (배율 1 가정)
+    overlay.pointer.hide()

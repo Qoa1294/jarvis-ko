@@ -6,6 +6,7 @@ import sys
 
 MAX_WIDTH = 1280
 _scale = 1.0  # 실제 화면 / 모델이 본 이미지
+pointer = None  # 앱이 화면에 표시를 띄우는 함수(x, y, 글)를 넣는다
 
 
 def _dpi_aware():

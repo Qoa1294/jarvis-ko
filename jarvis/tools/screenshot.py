@@ -1,6 +1,6 @@
 from . import _screen
 
-DESCRIPTION = "현재 화면을 캡처해 본다. 클릭하기 전에 먼저 호출해 좌표를 확인한다"
+DESCRIPTION = "현재 화면을 캡처해 본다. 클릭하거나 화면의 무언가를 가리키기(point_at) 전에 먼저 호출해 좌표를 확인한다"
 PROPERTIES = {}
 REQUIRED = []
 DANGEROUS = False
