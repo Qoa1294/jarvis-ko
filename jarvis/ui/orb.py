@@ -3,7 +3,7 @@ import math
 import time
 
 from PySide6.QtCore import QPointF, Qt, QTimer
-from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen, QRadialGradient
+from PySide6.QtGui import QColor, QPainter, QPen, QRadialGradient
 from PySide6.QtWidgets import QWidget
 
 from .. import meter
@@ -29,7 +29,12 @@ def pick(rgb, bg):
     return rgb if dist(rgb) >= MIN_CONTRAST else max(FALLBACKS, key=dist)
 
 
-SHUTTER_TIME = 0.65  # 나타남/사라짐 연출 시간(초)
+FX_TIME = 0.9  # 나타남/사라짐 연출 시간(초)
+
+
+def _rand(a, b):
+    return abs(math.sin(a * 12.9898 + b * 78.233)) % 1
+
 SPEED = {"idle": 0.35, "listening": 0.6, "thinking": 1.8, "speaking": 0.8, "acting": 1.2}
 SIZE = 200
 RADIUS = 58
@@ -59,7 +64,8 @@ class Orb(QWidget):
         self.setFixedSize(SIZE, SIZE)
         self.state = "idle"
         self._angle = 0.0
-        self._shutter = None  # (종류, 시작시각, 끝났을 때 부를 함수)
+        self._fx = None  # (종류, 시작시각, 끝났을 때 부를 함수)
+        self._gone = False
         self._scale = 1.0
         self.bg = None  # 구 주변 화면의 평균색(r, g, b). 창이 넣어 준다
         self._rgb = None  # 지금 보이는 색. 목표색으로 서서히 바뀐다
@@ -72,29 +78,25 @@ class Orb(QWidget):
         self.state = state
 
     def play(self, kind, done=None):
-        """셔터 연출: "out"은 위아래로 납작해져 하얀 선이 되었다가 점으로 사라지고, "in"은 그 반대."""
-        self._shutter = (kind, time.monotonic(), done)
+        """나타남("in"): 흩어진 점이 모이며 선이 이어진다. 사라짐("out"): 선이 끊기며 점이 흩어진다."""
+        self._fx = (kind, time.monotonic(), done)
+        self._gone = False
 
-    def _shutter_shape(self, now):
-        """(가로배율, 세로배율, 선밝기). 연출이 없으면 (1, 1, 0)."""
-        if not self._shutter:
-            return 1.0, 1.0, 0.0
-        kind, t0, done = self._shutter
-        t = (now - t0) / SHUTTER_TIME
-        if t >= 1:
-            self._shutter = None
-            if done:
-                QTimer.singleShot(0, done)
-            return (0.0, 0.0, 0.0) if kind == "out" else (1.0, 1.0, 0.0)
-        if kind == "in":
-            t = 1 - t
-        if t < 0.55:  # 납작해진다
-            u = t / 0.55
-            return 1 + 0.5 * u, max((1 - u) ** 3, 0.0), u  # 옆으로 늘어나며 납작해진다
-        u = (t - 0.55) / 0.45  # 선이 양쪽에서 점으로 모였다 꺼진다
-        return 1.5 * (1 - u) ** 2, 0.0, 1 - u * u
+    def _fx_progress(self, now):
+        """연출 진행도 0~1. 연출이 없으면 None."""
+        if not self._fx:
+            return None
+        kind, t0, done = self._fx
+        t = (now - t0) / FX_TIME
+        if t < 1:
+            return t
+        self._fx = None
+        self._gone = kind == "out"  # 사라진 뒤 창이 숨겨지기 전까지 빈 화면 유지
+        if done:
+            QTimer.singleShot(0, done)
+        return None
 
-    def _project(self, now):
+    def _project(self, now, scatter=0.0):
         """각 점을 회전·변형해 화면 좌표와 깊이(z)로 바꾼다."""
         ca, sa = math.cos(self._angle), math.sin(self._angle)
         ct, st = math.cos(TILT), math.sin(TILT)
@@ -103,6 +105,7 @@ class Orb(QWidget):
             w = 1 + 0.04 * math.sin(now * 1.2 + i)  # 살짝 일렁임
             if self.state == "speaking":
                 w += 0.10 * math.sin(now * 7 + y * 5)  # 위아래로 물결
+            w += scatter * (0.8 + 0.7 * math.sin(i * 12.9898))  # 연출 중 점이 흩어진 정도
             x, y, z = x * w, y * w, z * w
             x, z = x * ca + z * sa, -x * sa + z * ca
             y, z = y * ct - z * st, y * st + z * ct
@@ -125,16 +128,21 @@ class Orb(QWidget):
             rgb = pick(rgb, self.bg)
         self._rgb = rgb if self._rgb is None else tuple(c + (t - c) * min(dt * 6, 1) for c, t in zip(self._rgb, rgb))
         rgb = tuple(int(c) for c in self._rgb)
-        pts = self._project(now)
+        fx = self._fx_progress(now)
+        kind = self._fx[0] if self._fx else None
+        scatter, fade = 0.0, 1.0
+        if fx is not None:
+            q = fx if kind == "out" else 1 - fx  # in은 흩어진 곳에서 모인다
+            scatter, fade = q * q * 1.2, 1 - q * 0.8
+            self._angle += q * 14 * dt  # 빠르게 돌다 느려진다
+        pts = self._project(now, scatter)
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(Qt.NoPen)
 
         center = QPointF(SIZE / 2, SIZE / 2)
-        sx, sy, line = self._shutter_shape(now)
-        p.translate(center)
-        p.scale(max(sx, 0.001), max(sy, 0.001))
-        p.translate(-center)
+        if self._gone:
+            return
         glow = QRadialGradient(center, RADIUS * self._scale * 1.6)
         glow.setColorAt(0, QColor(*rgb, 70))
         glow.setColorAt(1, QColor(*rgb, 0))
@@ -143,8 +151,16 @@ class Orb(QWidget):
         for a, b in EDGES:
             (x1, y1, z1), (x2, y2, z2) = pts[a], pts[b]
             depth = min(max((z1 + z2) / 4 + 0.5, 0), 1)  # 뒤쪽 선은 흐리게
-            p.setPen(QPen(QColor(*rgb, int(90 + 130 * depth)), 1.4))  # 뒤쪽 선도 끊겨 보이지 않게 진하게
-            p.drawLine(QPointF(x1, y1), QPointF(x2, y2))
+            keep = 1.0  # 선이 제각각 이어지거나 끊긴다
+            if fx is not None:
+                t = fx - 0.5 * _rand(a, b)
+                keep = min(max(t * 3 - 0.3, 0), 1) if kind == "in" else min(max(1 - t * 3, 0), 1)
+            if keep <= 0:
+                continue
+            mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+            p.setPen(QPen(QColor(*rgb, int((90 + 130 * depth) * fade * keep)), 1.4))
+            p.drawLine(QPointF(mx + (x1 - mx) * keep, my + (y1 - my) * keep),
+                       QPointF(mx + (x2 - mx) * keep, my + (y2 - my) * keep))
 
         p.setPen(Qt.NoPen)
         for i, (x, y, z) in enumerate(pts):
@@ -152,29 +168,5 @@ class Orb(QWidget):
             size = 1.6 + 2.4 * depth
             if self.state == "thinking":
                 size *= 1 + 0.5 * math.sin(now * 5 + i)
-            p.setBrush(QColor(*rgb, int(90 + 165 * depth)))
+            p.setBrush(QColor(*rgb, int((90 + 165 * depth) * fade)))
             p.drawEllipse(QPointF(x, y), size, size)
-
-        if line > 0 and sx > 0.001:  # 납작해진 구 자리에 번쩍이는 하얀 선
-            p.resetTransform()
-            half = RADIUS * 1.1 * sx
-            p.translate(center)
-            p.scale(1, 0.18)  # 납작한 타원 모양의 빛 번짐
-            halo = QRadialGradient(QPointF(0, 0), half * 1.3 + 1)
-            halo.setColorAt(0, QColor(255, 255, 255, int(200 * line)))
-            halo.setColorAt(0.4, QColor(*rgb, int(120 * line)))
-            halo.setColorAt(1, QColor(*rgb, 0))
-            p.setPen(Qt.NoPen)
-            p.setBrush(halo)
-            p.drawEllipse(QPointF(0, 0), half * 1.3 + 1, half * 1.3 + 1)
-            p.resetTransform()
-            beam = QLinearGradient(SIZE / 2 - half, 0, SIZE / 2 + half, 0)
-            beam.setColorAt(0, QColor(255, 255, 255, 0))
-            beam.setColorAt(0.5, QColor(255, 255, 255, int(255 * line)))
-            beam.setColorAt(1, QColor(255, 255, 255, 0))
-            p.setPen(QPen(QBrush(beam), 2 + 3 * line))
-            p.drawLine(QPointF(SIZE / 2 - half, SIZE / 2), QPointF(SIZE / 2 + half, SIZE / 2))
-            p.setPen(Qt.NoPen)
-            p.setBrush(QColor(255, 255, 255, int(255 * line)))  # 선 한가운데 반짝이는 점
-            r = 3 + 5 * line * (1 - min(sx / 1.5, 1))
-            p.drawEllipse(center, r, r)
