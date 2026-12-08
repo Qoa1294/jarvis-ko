@@ -63,6 +63,7 @@ class Orb(QWidget):
         super().__init__()
         self.setFixedSize(SIZE, SIZE)
         self.state = "idle"
+        self._v = 0.0  # 부드럽게 다듬은 목소리 크기
         self._angle = 0.0
         self._fx = None  # (종류, 시작시각, 끝났을 때 부를 함수)
         self._gone = False
@@ -105,6 +106,7 @@ class Orb(QWidget):
             w = 1 + 0.04 * math.sin(now * 1.2 + i)  # 살짝 일렁임
             if self.state == "speaking":
                 w += 0.10 * math.sin(now * 7 + y * 5)  # 위아래로 물결
+            w += 0.22 * self._v * math.sin(now * 11 + y * 6 + i)  # 내 목소리에 맞춰 출렁
             w += scatter * (0.8 + 0.7 * math.sin(i * 12.9898))  # 연출 중 점이 흩어진 정도
             x, y, z = x * w, y * w, z * w
             x, z = x * ca + z * sa, -x * sa + z * ca
@@ -118,8 +120,10 @@ class Orb(QWidget):
         dt = min(now - self._last, 0.1)
         self._last = now
         listening = self.state == "listening"
-        self._angle += (SPEED[self.state] + (meter.level * 8 if listening else 0)) * dt
-        target = 1 + (min(meter.level * 4, 0.35) if listening else 0)
+        loud = min(meter.level * 14, 1.0) if listening else 0.0  # 마이크 소리 0~1
+        self._v += (loud - self._v) * min(dt * (18 if loud > self._v else 6), 1)  # 커질 땐 빨리, 줄 땐 천천히
+        self._angle += (SPEED[self.state] + self._v * 3) * dt
+        target = 1 + 0.3 * self._v
         self._scale += (target - self._scale) * min(dt * 10, 1)
 
         color = QColor(COLORS[self.state])
@@ -144,7 +148,7 @@ class Orb(QWidget):
         if self._gone:
             return
         glow = QRadialGradient(center, RADIUS * self._scale * 1.6)
-        glow.setColorAt(0, QColor(*rgb, 70))
+        glow.setColorAt(0, QColor(*rgb, int(70 + 150 * self._v)))
         glow.setColorAt(1, QColor(*rgb, 0))
         p.setBrush(glow)
         p.drawEllipse(center, RADIUS * self._scale * 1.6, RADIUS * self._scale * 1.6)
@@ -165,7 +169,7 @@ class Orb(QWidget):
         p.setPen(Qt.NoPen)
         for i, (x, y, z) in enumerate(pts):
             depth = min(max((z + 1) / 2, 0), 1)  # 일렁임으로 범위를 넘을 수 있어 제한
-            size = 1.6 + 2.4 * depth
+            size = (1.6 + 2.4 * depth) * (1 + 0.6 * self._v)
             if self.state == "thinking":
                 size *= 1 + 0.5 * math.sin(now * 5 + i)
             p.setBrush(QColor(*rgb, int((90 + 165 * depth) * fade)))
