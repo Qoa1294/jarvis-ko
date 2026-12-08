@@ -12,11 +12,11 @@ from PySide6.QtWidgets import (QApplication, QFrame, QGraphicsDropShadowEffect, 
 
 STYLE = """
 #bar { background: rgba(8, 14, 30, 240); border: 2px solid #22d3ee; border-radius: 6px; }
-QLabel { color: #22d3ee; font-size: 14px; }
-QLineEdit { background: transparent; color: #7dd3fc; border: none; font-size: 16px;
+QLabel { color: #22d3ee; font-size: 11px; }
+QLineEdit { background: transparent; color: #7dd3fc; border: none; font-size: 13px;
             font-family: Consolas, 'Malgun Gothic', monospace; selection-background-color: #0e7490; }
 """
-WIDTH = 420
+WIDTH = 300
 OFFSET = 16  # 커서와 겹치지 않게 살짝 띄움
 
 
@@ -32,15 +32,16 @@ class ChatWindow(QWidget):
 
         bar = QFrame(objectName="bar")
         bar.setStyleSheet(STYLE)
-        glow = QGraphicsDropShadowEffect(blurRadius=18, xOffset=0, yOffset=0, color=QColor("#22d3ee"))
+        glow = QGraphicsDropShadowEffect(blurRadius=12, xOffset=0, yOffset=0, color=QColor("#22d3ee"))
         bar.setGraphicsEffect(glow)
         self.input = QLineEdit()  # 안내 문구 없음: 깜빡이는 커서만
         self.input.returnPressed.connect(self._send)
         row = QHBoxLayout(bar)
+        row.setContentsMargins(10, 3, 10, 3)
         row.addWidget(QLabel("◉"))
         row.addWidget(self.input)
         col = QVBoxLayout(self)
-        col.setContentsMargins(14, 14, 14, 14)  # 빛 번짐이 잘리지 않게 여백
+        col.setContentsMargins(10, 10, 10, 10)  # 빛 번짐이 잘리지 않게 여백
         col.addWidget(bar)
 
     def _send(self):
