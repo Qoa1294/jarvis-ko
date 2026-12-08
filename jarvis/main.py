@@ -1,23 +1,5 @@
-"""터미널 전용 실행: python -m jarvis.main (UI 없이 문제를 찾을 때 쓴다)"""
-from . import assistant
-
-
-class ConsoleUI:
-    def state(self, s):
-        pass
-
-    def text(self, s):
-        pass
-
-    def ask(self, question, callback):
-        pass
-
-    def close_ask(self):
-        pass
-
+"""예전 실행 명령(python -m jarvis.main)도 같은 앱을 띄운다."""
+from .app import main
 
 if __name__ == "__main__":
-    try:
-        assistant.run(ConsoleUI())
-    except KeyboardInterrupt:
-        pass
+    main()

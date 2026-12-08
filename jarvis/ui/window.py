@@ -1,10 +1,11 @@
-"""화면 구석에 떠 있는 투명 창: 구체 + 자막 + 예/아니오 버튼.
+"""화면 오른쪽 위에 떠 있는 투명 창: 구체 + 자막 + 예/아니오 버튼 (+ 채팅창).
 
-assistant가 다른 스레드에서 부르는 state/text/ask/close_ask는 시그널로 GUI 스레드에 넘긴다.
+assistant와 단축키는 다른 스레드에서 부르므로, 공개 메서드는 시그널로 GUI 스레드에 넘긴다.
 """
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMenu, QPushButton, QVBoxLayout, QWidget
 
+from .chat import ChatWindow
 from .orb import Orb
 
 LABEL_STYLE = (
@@ -25,6 +26,9 @@ class Overlay(QWidget):
     text_changed = Signal(str)
     ask_shown = Signal(str)
     ask_hidden = Signal()
+    toggled = Signal()
+    chat_requested = Signal()
+    chat_replied = Signal(str)
 
     def __init__(self):
         super().__init__()
@@ -34,6 +38,8 @@ class Overlay(QWidget):
         )
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.is_shown = False  # 단축키 스레드가 읽는다
+        self.on_chat = None  # assistant가 채팅 입력을 받을 콜백을 넣는다
 
         self.orb = Orb()
         self.label = QLabel(wordWrap=True)
@@ -51,9 +57,12 @@ class Overlay(QWidget):
 
         col = QVBoxLayout(self)
         col.setContentsMargins(0, 0, 0, 0)
+        col.addWidget(self.orb, alignment=Qt.AlignRight)
         col.addWidget(self.label, alignment=Qt.AlignRight)
         col.addWidget(self.buttons, alignment=Qt.AlignRight)
-        col.addWidget(self.orb, alignment=Qt.AlignRight)
+
+        self.chat = ChatWindow()
+        self.chat.submitted.connect(lambda t: self.on_chat and self.on_chat(t))
 
         self._hide_timer = QTimer(self, singleShot=True)
         self._hide_timer.timeout.connect(self._hide_label)
@@ -62,6 +71,9 @@ class Overlay(QWidget):
         self.text_changed.connect(self._show_text)
         self.ask_shown.connect(self._show_ask)
         self.ask_hidden.connect(self._hide_ask)
+        self.toggled.connect(self._toggle)
+        self.chat_requested.connect(self._open_chat)
+        self.chat_replied.connect(self.chat.reply)
         self._dock()
 
     # --- 다른 스레드에서 부르는 인터페이스 ---
@@ -78,12 +90,40 @@ class Overlay(QWidget):
     def close_ask(self):
         self.ask_hidden.emit()
 
+    def toggle(self):
+        self.toggled.emit()
+
+    def open_chat(self):
+        self.chat_requested.emit()
+
+    def chat_reply(self, text):
+        self.chat_replied.emit(text)
+
     # --- GUI 스레드 ---
+    def showEvent(self, event):
+        self.is_shown = True
+        super().showEvent(event)
+
+    def hideEvent(self, event):
+        self.is_shown = False
+        super().hideEvent(event)
+
+    def _toggle(self):
+        if self.isVisible():
+            self.chat.hide()
+            self.hide()
+        else:
+            self.show()
+
+    def _open_chat(self):
+        self.show()
+        self.chat.open_at(self.x() + self.width() - self.orb.width() - self.chat.width() - 8, self.y())
+
     def _dock(self):
-        """오른쪽 아래 구석에 붙인다. 내용 크기가 바뀔 때마다 다시 호출."""
+        """오른쪽 위 구석에 붙인다. 내용 크기가 바뀔 때마다 다시 호출."""
         self.adjustSize()
         area = QApplication.primaryScreen().availableGeometry()
-        self.move(area.right() - self.width() - MARGIN, area.bottom() - self.height() - MARGIN)
+        self.move(area.right() - self.width() - MARGIN, area.top() + MARGIN)
 
     def _set_label(self, text):
         # 줄바꿈되는 라벨은 너비를 정해 줘야 높이가 맞게 계산된다
