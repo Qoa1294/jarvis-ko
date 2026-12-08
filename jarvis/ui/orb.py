@@ -29,7 +29,7 @@ def pick(rgb, bg):
     return rgb if dist(rgb) >= MIN_CONTRAST else max(FALLBACKS, key=dist)
 
 
-SHUTTER_TIME = 0.5  # 나타남/사라짐 연출 시간(초)
+SHUTTER_TIME = 0.85  # 나타남/사라짐 연출 시간(초)
 SPEED = {"idle": 0.35, "listening": 0.6, "thinking": 1.8, "speaking": 0.8, "acting": 1.2}
 SIZE = 200
 RADIUS = 58
@@ -90,9 +90,9 @@ class Orb(QWidget):
             t = 1 - t
         if t < 0.55:  # 납작해진다
             u = t / 0.55
-            return 1 + 0.12 * u, max((1 - u) ** 3, 0.0), u
+            return 1 + 0.5 * u, max((1 - u) ** 3, 0.0), u  # 옆으로 늘어나며 납작해진다
         u = (t - 0.55) / 0.45  # 선이 양쪽에서 점으로 모였다 꺼진다
-        return (1 - u) ** 2, 0.0, 1 - u * u
+        return 1.5 * (1 - u) ** 2, 0.0, 1 - u * u
 
     def _project(self, now):
         """각 점을 회전·변형해 화면 좌표와 깊이(z)로 바꾼다."""
@@ -158,9 +158,23 @@ class Orb(QWidget):
         if line > 0 and sx > 0.001:  # 납작해진 구 자리에 번쩍이는 하얀 선
             p.resetTransform()
             half = RADIUS * 1.1 * sx
+            p.translate(center)
+            p.scale(1, 0.18)  # 납작한 타원 모양의 빛 번짐
+            halo = QRadialGradient(QPointF(0, 0), half * 1.3 + 1)
+            halo.setColorAt(0, QColor(255, 255, 255, int(200 * line)))
+            halo.setColorAt(0.4, QColor(*rgb, int(120 * line)))
+            halo.setColorAt(1, QColor(*rgb, 0))
+            p.setPen(Qt.NoPen)
+            p.setBrush(halo)
+            p.drawEllipse(QPointF(0, 0), half * 1.3 + 1, half * 1.3 + 1)
+            p.resetTransform()
             beam = QLinearGradient(SIZE / 2 - half, 0, SIZE / 2 + half, 0)
             beam.setColorAt(0, QColor(255, 255, 255, 0))
             beam.setColorAt(0.5, QColor(255, 255, 255, int(255 * line)))
             beam.setColorAt(1, QColor(255, 255, 255, 0))
-            p.setPen(QPen(QBrush(beam), 2.5))
+            p.setPen(QPen(QBrush(beam), 2 + 3 * line))
             p.drawLine(QPointF(SIZE / 2 - half, SIZE / 2), QPointF(SIZE / 2 + half, SIZE / 2))
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(255, 255, 255, int(255 * line)))  # 선 한가운데 반짝이는 점
+            r = 3 + 5 * line * (1 - min(sx / 1.5, 1))
+            p.drawEllipse(center, r, r)
