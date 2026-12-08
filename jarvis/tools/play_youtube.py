@@ -3,7 +3,7 @@ import urllib.request
 import webbrowser
 from urllib.parse import quote_plus
 
-DESCRIPTION = "유튜브에서 검색해 첫 번째 영상을 바로 재생한다 (노래, 영상 틀기)"
+DESCRIPTION = "유튜브에서 검색해 첫 번째 영상을 바로 재생한다. 노래나 영상을 틀어 달라고 했을 때만 쓴다 ('유튜브 열어/연결해'는 open_url로 youtube.com만 연다)"
 PROPERTIES = {"query": {"type": "string", "description": "검색어 (예: 아이유 좋은날)"}}
 REQUIRED = ["query"]
 DANGEROUS = False

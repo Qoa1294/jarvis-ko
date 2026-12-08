@@ -2,8 +2,8 @@
 
 assistant와 단축키는 다른 스레드에서 부르므로, 공개 메서드는 시그널로 GUI 스레드에 넘긴다.
 """
-from PySide6.QtCore import QPoint, QSettings, Qt, QTimer, Signal
-from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMenu, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QPoint, QPropertyAnimation, QSettings, Qt, QTimer, Signal
+from PySide6.QtWidgets import QApplication, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QMenu, QPushButton, QVBoxLayout, QWidget
 
 from .chat import ChatWindow
 from .ink import Ink
@@ -21,6 +21,8 @@ BUTTON_STYLE = (
     "QPushButton:hover { background: #1d4ed8; color: white; }"
 )
 YES_STYLE = BUTTON_STYLE + "QPushButton { background: #2563eb; color: white; }QPushButton:hover { background: #3b82f6; }"
+SAID_STYLE = LABEL_STYLE.replace("#bfdbfe", "#93c5fd").replace("#3b82f6", "#1e40af")  # 내가 한 말: 조금 더 차분하게
+SAID_SECONDS = 4.5
 MARGIN = 20
 MAX_LABEL_WIDTH = 320
 
@@ -34,6 +36,7 @@ class Overlay(QWidget):
     chat_requested = Signal()
     chat_replied = Signal(str)
     point_requested = Signal(int, int, str)
+    said_shown = Signal(str)
 
     def __init__(self):
         super().__init__()
@@ -52,6 +55,15 @@ class Overlay(QWidget):
         self.label = QLabel(wordWrap=True)
         self.label.setStyleSheet(LABEL_STYLE)
         self.label.hide()
+        self.said = QLabel(wordWrap=True)  # 내가 한 말: 잠깐 보였다가 스르륵 사라지고 아래 글이 올라온다
+        self.said.setStyleSheet(SAID_STYLE)
+        self.said.hide()
+        self._said_fx = QGraphicsOpacityEffect(self.said)
+        self.said.setGraphicsEffect(self._said_fx)
+        self._said_anim = QPropertyAnimation(self._said_fx, b"opacity", self, duration=700, startValue=1.0, endValue=0.0)
+        self._said_anim.finished.connect(self._hide_said)
+        self._said_timer = QTimer(self, singleShot=True, interval=int(SAID_SECONDS * 1000))
+        self._said_timer.timeout.connect(self._said_anim.start)
         self.buttons = QWidget()
         row = QHBoxLayout(self.buttons)
         row.setContentsMargins(0, 0, 0, 0)
@@ -65,6 +77,7 @@ class Overlay(QWidget):
         col = QVBoxLayout(self)
         col.setContentsMargins(0, 0, 0, 0)
         col.addWidget(self.orb, alignment=Qt.AlignRight)
+        col.addWidget(self.said, alignment=Qt.AlignRight)
         col.addWidget(self.label, alignment=Qt.AlignRight)
         col.addWidget(self.buttons, alignment=Qt.AlignRight)
 
@@ -92,6 +105,7 @@ class Overlay(QWidget):
         self.toggled.connect(self._toggle)
         self.chat_requested.connect(self._open_chat)
         self.point_requested.connect(self.pointer.point)
+        self.said_shown.connect(self._show_said)
         self.chat_replied.connect(self._show_text)  # 채팅 답은 말 없이 자막으로
         self._anchor = self._load_anchor()  # 창의 오른쪽 위 모서리. 끌어서 옮기면 바뀐다
         self._drag = None
@@ -113,6 +127,9 @@ class Overlay(QWidget):
 
     def toggle(self):
         self.toggled.emit()
+
+    def said_by_me(self, text):
+        self.said_shown.emit(text)
 
     def chat_reply(self, text):
         self.chat_replied.emit(text)
@@ -160,6 +177,7 @@ class Overlay(QWidget):
         if self.on_stop:
             self.on_stop()
         self.chat.hide()
+        self._hide_said()
         self.orb.play("out", done)
 
     def _toggle(self):
@@ -214,14 +232,28 @@ class Overlay(QWidget):
             self._anchor = QPoint(self.x() + self.width(), self.y())
             QSettings("jarvis-ko", "jarvis").setValue("anchor", self._anchor)
 
-    def _set_label(self, text, rich=None):
+    def _show_said(self, text):
+        self._said_anim.stop()
+        self._said_fx.setOpacity(1.0)
+        self._set_label(text, label=self.said)
+        self._dock()
+        self._said_timer.start()
+
+    def _hide_said(self):
+        self._said_timer.stop()
+        self._said_anim.stop()
+        self.said.hide()
+        self._dock()
+
+    def _set_label(self, text, rich=None, label=None):
+        label = label or self.label
         # 줄바꿈되는 라벨은 너비를 정해 줘야 높이가 맞게 계산된다. rich: 색 입힌 글(우리가 만든 것만, AI 글은 항상 일반 글)
-        self.label.setTextFormat(Qt.RichText if rich else Qt.PlainText)
-        self.label.setText(rich or text)
-        width = min(MAX_LABEL_WIDTH, self.label.fontMetrics().horizontalAdvance(text) + 44)
-        self.label.setFixedWidth(width)
-        self.label.setFixedHeight(self.label.heightForWidth(width))
-        self.label.show()
+        label.setTextFormat(Qt.RichText if rich else Qt.PlainText)
+        label.setText(rich or text)
+        width = min(MAX_LABEL_WIDTH, label.fontMetrics().horizontalAdvance(text) + 44)
+        label.setFixedWidth(width)
+        label.setFixedHeight(label.heightForWidth(width))
+        label.show()
 
     def _busy_follow(self, s):
         """생각하거나 일하는 동안 '생각하는 중 ●○○'처럼 움직이는 글을 보여 지루하지 않게 한다."""

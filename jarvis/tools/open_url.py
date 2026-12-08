@@ -1,6 +1,6 @@
 import webbrowser
 
-DESCRIPTION = "브라우저에서 웹 주소를 연다"
+DESCRIPTION = "브라우저에서 웹 주소를 연다 (예: 유튜브 열어줘 → https://www.youtube.com)"
 PROPERTIES = {"url": {"type": "string", "description": "http(s) 주소"}}
 REQUIRED = ["url"]
 DANGEROUS = False

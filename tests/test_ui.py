@@ -172,3 +172,19 @@ def test_busy_caption_animates_then_gives_way_to_reply(overlay):
     overlay.state("idle")
     QTest.qWait(30)
     assert overlay.label.isVisible() and overlay.label.text() == "안녕하세요"  # 진짜 자막은 남는다
+
+
+def test_said_shows_then_fades_and_busy_line_moves_up(overlay, monkeypatch):
+    from jarvis.ui import window
+    monkeypatch.setattr(overlay._said_timer, "setInterval", overlay._said_timer.setInterval)
+    overlay._said_timer.setInterval(100)
+    overlay.said_by_me("유튜브에 연결해줘")
+    overlay.activity = "생각하는 중"
+    overlay.state("thinking")
+    QTest.qWait(50)
+    assert overlay.said.isVisible() and overlay.said.text() == "유튜브에 연결해줘"
+    assert overlay.label.isVisible() and overlay.said.y() < overlay.label.y()  # 내 말이 위, 로딩이 아래
+    y0 = overlay.label.y()
+    QTest.qWait(1000)  # 100ms 뒤 700ms 사라짐
+    assert not overlay.said.isVisible()
+    assert overlay.label.isVisible() and overlay.label.y() < y0  # 아래 글이 올라온다

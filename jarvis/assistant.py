@@ -114,10 +114,11 @@ def run(ui):
                 ui.state("idle")
                 continue
             print(f"나: {text}  (인식 {time.perf_counter() - t0:.1f}초)")
-            ui.text(f"나: {text}")
+            ui.said_by_me(text)
         else:
             text = payload
             print(f"나(채팅): {text}")
+            ui.said_by_me(text)
         mode["voice"] = kind == "voice"
         images = []
         area = ui.circled_area() if kind == "voice" else None
