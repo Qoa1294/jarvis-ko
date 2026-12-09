@@ -222,6 +222,10 @@ class Overlay(QWidget):
         if event.button() == Qt.LeftButton:
             self._drag = event.globalPosition().toPoint() - self.pos()
 
+    def mouseDoubleClickEvent(self, event):  # 단축키가 안 먹는 창(클로드 앱 등) 위에서도 채팅창을 여는 방법
+        if event.button() == Qt.LeftButton:
+            self._open_chat()
+
     def mouseMoveEvent(self, event):
         if self._drag is not None:
             self.move(event.globalPosition().toPoint() - self._drag)
@@ -308,5 +312,6 @@ class Overlay(QWidget):
 
     def contextMenuEvent(self, event):
         menu = QMenu(self)
+        menu.addAction("채팅", self._open_chat)
         menu.addAction("종료", self._toggle)  # 프로그램은 살려 둔다: Ctrl+Alt로 다시 부를 수 있게
         menu.exec(event.globalPos())

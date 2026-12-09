@@ -188,3 +188,13 @@ def test_said_shows_then_fades_and_busy_line_moves_up(overlay, monkeypatch):
     QTest.qWait(1000)  # 100ms 뒤 700ms 사라짐
     assert not overlay.said.isVisible()
     assert overlay.label.isVisible() and overlay.label.y() < y0  # 아래 글이 올라온다
+
+
+def test_double_click_orb_opens_chat(overlay):
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    ov = overlay
+    ov.show()
+    p = QPointF(10, 10)
+    ov.mouseDoubleClickEvent(QMouseEvent(QEvent.MouseButtonDblClick, p, p, Qt.LeftButton, Qt.LeftButton, Qt.NoModifier))
+    assert ov.chat.isVisible()
