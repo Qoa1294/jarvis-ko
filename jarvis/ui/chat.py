@@ -34,6 +34,7 @@ def _force_foreground(hwnd):
     user32.AttachThreadInput(fg_thread, me, False)
     if user32.GetForegroundWindow() != hwnd:
         user32.SwitchToThisWindow(hwnd, True)
+    print("채팅창 포커스", "성공" if user32.GetForegroundWindow() == hwnd else "실패(다른 창이 막음)")
 
 
 class ChatWindow(QWidget):

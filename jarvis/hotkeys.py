@@ -60,6 +60,7 @@ def start(overlay):
 
     def on_e(e):
         if e.event_type == "down" and (keyboard.is_pressed("ctrl") or keyboard.is_pressed("alt")):
+            print("Ctrl+E 감지")
             overlay.open_chat()
             return False  # e가 원래 앱에 입력되지 않게
         return True
