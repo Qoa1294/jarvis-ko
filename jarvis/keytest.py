@@ -1,5 +1,6 @@
 """키 진단: python -m jarvis.keytest  — 아무 창에서나 키를 눌러 보면, 자비스가 그 키를 받는지와 그 창이 관리자 권한인지 보여 준다. Esc 두 번이면 끝."""
 import ctypes
+import threading
 import time
 from ctypes import wintypes
 
@@ -41,6 +42,18 @@ def on_key(e):
             last_esc[0] = time.monotonic()
 
 
+def poll():
+    """훅과 다른 방법(키 상태를 직접 물어보기)으로도 Ctrl+E가 보이는지 확인한다."""
+    was = False
+    while True:
+        now = bool(user32.GetAsyncKeyState(0x11) & 0x8000 and user32.GetAsyncKeyState(0x45) & 0x8000)
+        if now and not was:
+            print(f"  [직접 확인] Ctrl+E 눌림 ← {describe_foreground()}")
+        was = now
+        time.sleep(0.01)
+
+
+threading.Thread(target=poll, daemon=True).start()
 keyboard.hook(on_key)
 print("키를 눌러 보세요. 클로드 창으로 가서도 눌러 보세요. (Esc 두 번이면 끝)")
 keyboard.wait()
