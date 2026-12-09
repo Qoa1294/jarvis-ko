@@ -22,14 +22,18 @@ OFFSET = 2  # 커서에 거의 붙인다
 
 
 def _force_foreground(hwnd):
-    """다른 앱이 포커스를 쥐고 있어도 채팅창이 키보드 입력을 받게 한다 (그 앱의 입력 큐에 잠깐 붙었다 뗀다)."""
+    """다른 앱(클로드 창 등)이 포커스를 쥐고 있어도 채팅창이 키보드 입력을 받게 한다."""
     user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+    user32.SystemParametersInfoW(0x2001, 0, 0, 2)  # 포커스 뺏기 방지 시간을 0으로 (SPI_SETFOREGROUNDLOCKTIMEOUT)
     fg_thread = user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)
     me = kernel32.GetCurrentThreadId()
-    user32.AttachThreadInput(fg_thread, me, True)
+    user32.AttachThreadInput(fg_thread, me, True)  # 그 앱의 입력 큐에 잠깐 붙었다 뗀다
+    user32.ShowWindow(hwnd, 5)
     user32.BringWindowToTop(hwnd)
     user32.SetForegroundWindow(hwnd)
     user32.AttachThreadInput(fg_thread, me, False)
+    if user32.GetForegroundWindow() != hwnd:
+        user32.SwitchToThisWindow(hwnd, True)
 
 
 class ChatWindow(QWidget):
@@ -61,7 +65,7 @@ class ChatWindow(QWidget):
         self._shown_at = 0.0
 
     def _close_if_unfocused(self):
-        if not self.isVisible() or time.monotonic() - self._shown_at < 0.5:
+        if not self.isVisible() or time.monotonic() - self._shown_at < 1.0:
             return
         outside = not self.isActiveWindow()
         if sys.platform == "win32":  # Qt의 활성 판정을 못 믿을 때를 위해: 실제 포그라운드 창, 바깥 마우스 클릭도 본다
@@ -97,8 +101,14 @@ class ChatWindow(QWidget):
         self.raise_()
         self.activateWindow()
         if sys.platform == "win32":
-            _force_foreground(int(self.winId()))
+            for ms in (0, 60, 200, 500):  # 한 번에 안 잡히는 앱 위에서도 몇 번 다시 시도한다
+                QTimer.singleShot(ms, self._grab_focus)
         self.input.setFocus()
+
+    def _grab_focus(self):
+        if self.isVisible():
+            _force_foreground(int(self.winId()))
+            self.input.setFocus()
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key_Escape:
